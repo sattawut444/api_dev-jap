@@ -1,0 +1,1774 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+model airports {
+  id         Int     @id @default(autoincrement())
+  name_en    String? @db.VarChar(255)
+  name_th    String? @db.VarChar(255)
+  code       String? @db.VarChar(255)
+  country_en String? @db.VarChar(255)
+  country_th String? @db.VarChar(255)
+  status     Int     @default(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model amphur {
+  amphur_id   Int       @id
+  province_id Int?
+  name        String?   @db.VarChar(200)
+  name_en     String?   @db.VarChar(200)
+  is_status   Int?      @default(1) @db.TinyInt
+  created_at  DateTime? @db.DateTime(0)
+  updated_at  DateTime? @db.DateTime(0)
+  @@index([province_id, is_status], map: "idx")
+}
+model arl_apn {
+  id                Int       @id @default(autoincrement())
+  arl_operators_id  Int?
+  ios_apn_type      String?   @db.VarChar(255)
+  ios_apn_value     String?   @db.VarChar(255)
+  android_apn_type  String?   @db.VarChar(255)
+  android_apn_value String?   @db.VarChar(255)
+  create_at         DateTime? @db.DateTime(0)
+  update_at         DateTime? @db.DateTime(0)
+}
+model arl_countries {
+  id               Int       @id @default(autoincrement())
+  arl_operators_id Int?
+  country_code     String?   @db.VarChar(255)
+  title            String?   @db.VarChar(255)
+  image            String?   @db.Text
+  create_at        DateTime? @db.DateTime(0)
+  update_at        DateTime? @db.DateTime(0)
+}
+model arl_coverages {
+  id               Int       @id @default(autoincrement())
+  arl_operators_id Int?
+  name             String?   @db.VarChar(255)
+  create_at        DateTime? @db.DateTime(0)
+  update_at        DateTime? @db.DateTime(0)
+}
+model arl_devices {
+  id         Int       @id @default(autoincrement())
+  model      String?   @db.VarChar(255)
+  os         String?   @db.VarChar(255)
+  brand      String?   @db.VarChar(255)
+  name       String?   @db.VarChar(255)
+  created_at DateTime? @db.DateTime(0)
+  updated_at DateTime? @db.DateTime(0)
+}
+model arl_networks {
+  id               Int       @id @default(autoincrement())
+  arl_coverages_id Int?
+  name             String?   @db.VarChar(255)
+  types            String?   @db.VarChar(255)
+  create_at        DateTime? @db.DateTime(0)
+  update_at        DateTime? @db.DateTime(0)
+}
+model arl_operators {
+  id                  Int       @id @default(autoincrement())
+  api_id              Int?
+  arl_product_type_id Int?
+  style               String?   @db.VarChar(255)
+  gradient_start      String?   @db.VarChar(255)
+  gradient_end        String?   @db.VarChar(255)
+  type                String?   @db.VarChar(255)
+  is_prepaid          Boolean?
+  title               String?   @db.VarChar(255)
+  esim_type           String?   @db.VarChar(255)
+  warning             String?   @db.VarChar(255)
+  apn_type            String?   @db.VarChar(255)
+  apn_value           String?   @db.VarChar(255)
+  is_roaming          String?   @db.VarChar(255)
+  info                String?   @db.VarChar(255)
+  image               String?   @db.VarChar(255)
+  plan_type           String?   @db.VarChar(255)
+  activation_policy   String?   @db.VarChar(255)
+  is_kyc_verify       Boolean?
+  rechargeability     Boolean?
+  other_info          String?   @db.VarChar(255)
+  status              Int?      @default(0)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model arl_order_esim {
+  id                Int       @id @default(autoincrement())
+  order_sim_id      Int?
+  sim_id            Int?
+  order_traveler_id Int?
+  iccid             String?   @db.VarChar(255)
+  order_code        String?   @db.VarChar(255)
+  codes             String?   @db.VarChar(255)
+  package_id        String?   @db.VarChar(255)
+  quantity          Int?
+  types             String?   @db.VarChar(255)
+  esim_type         String?   @db.VarChar(255)
+  qrcode            String?   @db.VarChar(255)
+  qrcode_url        String?   @db.VarChar(255)
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+model arl_packages {
+  id                  Int       @id @default(autoincrement())
+  arl_operators_id    Int?
+  pk_id               String?   @db.VarChar(255)
+  type                String?   @db.VarChar(255)
+  price               Float?    @db.Float
+  amount              Int?
+  day                 Int?
+  is_unlimited        Boolean?
+  title               String?   @db.VarChar(255)
+  data                String?   @db.VarChar(255)
+  short_info          String?   @db.VarChar(255)
+  qr_installation     String?   @db.Text
+  manual_installation String?   @db.Text
+  voice               String?   @db.VarChar(255)
+  text                String?   @db.VarChar(255)
+  net_price           Float?    @db.Float
+  create_at           DateTime? @db.DateTime(0)
+  update_at           DateTime? @db.DateTime(0)
+}
+model arl_product_type {
+  id           Int       @id @default(autoincrement())
+  slug         String?   @db.VarChar(255)
+  country_code String?   @db.VarChar(255)
+  title        String?   @db.VarChar(255)
+  image        String?   @db.VarChar(255)
+  create_at    DateTime? @db.DateTime(0)
+  update_at    DateTime? @db.DateTime(0)
+}
+model attribute_trip {
+  attribute_trip_id Int       @id @default(autoincrement())
+  name              String?   @db.VarChar(255)
+  created_at        DateTime? @db.Timestamp(0)
+  updated_at        DateTime? @db.Timestamp(0)
+  deleted_at        DateTime? @db.DateTime(0)
+}
+model banks {
+  banks_id     Int      @id @default(autoincrement())
+  bank_name_th String   @db.VarChar(255)
+  bank_name_en String   @db.VarChar(255)
+  bank_code    String   @db.VarChar(10)
+  note         String?  @db.Text
+  created_at   DateTime @default(now()) @db.Timestamp(0)
+  updated_at   DateTime @default(now()) @db.Timestamp(0)
+}
+model banner_images_attraction {
+  banner_images_attraction_id Int      @id @default(autoincrement())
+  image                       String?  @db.VarChar(255)
+  created_at                  DateTime @default(now()) @db.DateTime(0)
+  updated_at                  DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_home {
+  banner_images_home_id Int      @id @default(autoincrement())
+  image                 String?  @db.VarChar(255)
+  created_at            DateTime @default(now()) @db.DateTime(0)
+  updated_at            DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_travel {
+  banner_images_travel_id Int      @id @default(autoincrement())
+  image                   String?  @db.VarChar(255)
+  created_at              DateTime @default(now()) @db.DateTime(0)
+  updated_at              DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_travel_trainticket {
+  banner_images_travel_trainticket_id Int      @id @default(autoincrement())
+  image                               String?  @db.VarChar(255)
+  created_at                          DateTime @default(now()) @db.DateTime(0)
+  updated_at                          DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_tripplanner1 {
+  banner_images_tripplanner1_id Int      @id @default(autoincrement())
+  image                         String?  @db.VarChar(255)
+  created_at                    DateTime @default(now()) @db.DateTime(0)
+  updated_at                    DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_tripplanner2 {
+  banner_images_tripplanner2_id Int      @id @default(autoincrement())
+  image                         String?  @db.VarChar(255)
+  created_at                    DateTime @default(now()) @db.DateTime(0)
+  updated_at                    DateTime @default(now()) @db.DateTime(0)
+}
+model banner_images_tripplanner3 {
+  banner_images_tripplanner3_id Int      @id @default(autoincrement())
+  image                         String?  @db.VarChar(255)
+  created_at                    DateTime @default(now()) @db.DateTime(0)
+  updated_at                    DateTime @default(now()) @db.DateTime(0)
+}
+model basket_order {
+  basket_order_id Int       @id @default(autoincrement())
+  user_id         Int?
+  traveler_id     Int?
+  created_at      DateTime? @db.DateTime(0)
+  updated_at      DateTime? @db.DateTime(0)
+}
+model basket_order_traveler {
+  basket_order_traveler_id Int       @id @default(autoincrement())
+  basket_order_id          Int?
+  basket_product_type_id   Int?
+  traveler_id              Int?
+  day_departure            DateTime? @db.Date
+  time_use                 String?   @db.VarChar(255)
+  created_at               DateTime? @db.DateTime(0)
+  updated_at               DateTime? @db.DateTime(0)
+}
+model basket_product {
+  basket_product_id           Int       @id @default(autoincrement())
+  user_id                     Int?
+  product_id                  Int?
+  from_id                     Int?
+  status_check_can_be_booking Int?
+  package_product_id          Int?
+  trip_planner_id             Int?
+  created_at                  DateTime? @db.Timestamp(0)
+  updated_at                  DateTime? @db.Timestamp(0)
+}
+model basket_product_type {
+  basket_product_type_id  Int       @id @default(autoincrement())
+  basket_product_id       Int?
+  type_product_id         Int?
+  product_plan_id         Int?
+  list_package_product_id Int?
+  count                   Int?      @default(0)
+  created_at              DateTime? @db.Timestamp(0)
+  updated_at              DateTime? @db.Timestamp(0)
+}
+model basket_trip_planner {
+  basket_trip_planner_id Int       @id @default(autoincrement())
+  name                   String?   @db.VarChar(255)
+  user_id                Int?
+  highlights             String?   @db.Text
+  detail                 String?   @db.Text
+  number_count           Int?
+  budget                 Int?
+  number_child           Int?
+  number_adult           Int?
+  map_image              String?   @db.VarChar(255)
+  created_at             DateTime? @db.DateTime(0)
+  updated_at             DateTime? @db.DateTime(0)
+}
+model basket_trip_planner_list {
+  basket_trip_planner_list_id Int       @id @default(autoincrement())
+  basket_trip_planner_id      Int?
+  day                         Int?
+  province_trip_id            Int?
+  start_date                  DateTime? @db.Date
+  end_date                    DateTime? @db.Date
+  created_at                  DateTime? @db.DateTime(0)
+  updated_at                  DateTime? @db.DateTime(0)
+}
+model basket_trip_planner_list_detail {
+  basket_trip_planner_list_detail_id Int       @id @default(autoincrement())
+  basket_trip_planner_id             Int?
+  basket_trip_planner_list_id        Int?
+  day                                Int?
+  hotel_trip_id                      Int?
+  hotel_start_time                   DateTime? @db.Time(0)
+  hotel_end_time                     DateTime? @db.Time(0)
+  tourism_trip_id                    Int?
+  tourism_trip_start_time            DateTime? @db.Time(0)
+  tourism_trip_end_time              DateTime? @db.Time(0)
+  transport_trip_id                  Int?
+  transport_trip_start_time          DateTime? @db.Time(0)
+  transport_trip_end_time            DateTime? @db.Time(0)
+  created_at                         DateTime? @db.DateTime(0)
+  updated_at                         DateTime? @db.DateTime(0)
+}
+model basket_trip_planner_product {
+  basket_trip_planner_product_id Int       @id @default(autoincrement())
+  basket_trip_planner_id         Int?
+  basket_trip_planner_list_id    Int?
+  products_id                    Int?
+  products_plans_id              String?   @db.VarChar(255)
+  created_at                     DateTime? @db.DateTime(0)
+  updated_at                     DateTime? @db.DateTime(0)
+}
+model basket_trip_planner_product_other {
+  basket_trip_planner_product_other_id Int       @id @default(autoincrement())
+  basket_trip_planner_id               Int?
+  products_id                          Int?
+  products_plans_id                    Int?
+  created_at                           DateTime? @db.DateTime(0)
+  updated_at                           DateTime? @db.DateTime(0)
+}
+model city_trip {
+  city_trip_id     Int       @id @default(autoincrement())
+  name             String?   @db.VarChar(255)
+  province_trip_id Int?
+  created_at       DateTime? @db.Timestamp(0)
+  updated_at       DateTime? @db.Timestamp(0)
+  deleted_at       DateTime? @db.DateTime(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model country {
+  country_id       Int       @id @default(autoincrement())
+  country_code     String?   @db.Char(3)
+  country_name     String?   @db.VarChar(200)
+  country_image    String?   @db.Text
+  country_image450 String?   @db.Text
+  created_at       DateTime? @db.DateTime(0)
+  updated_at       DateTime? @db.DateTime(0)
+  is_status        Int?      @default(1) @db.TinyInt
+  @@index([is_status], map: "idx")
+}
+model coupons {
+  coupons_id                  Int       @id @default(autoincrement())
+  coupon_name                 String?   @db.Text
+  discount_type               Int?      @unique
+  discount                    coupon_type? @relation(fields: [discount_type], references: [id])
+  discount_amount             Int?
+  coupon_start_date           DateTime? @db.Date
+  coupon_start_time           DateTime? @db.Time(0)
+  coupon_end_date             DateTime? @db.Date
+  coupon_end_time             DateTime? @db.Time(0)
+  limit_per_coupon            Int?
+  limit_per_person            Int?      @default(0)
+  limit_product               Int?
+  remaining_coupons           Int?      @default(0)
+  maximum_order               Int?
+  minimum_order               Int?
+  detail                      String?   @db.Text
+  status_checkbox             String?   @db.VarChar(255)
+  status                      Int       @default(1)
+  status_to_home              Int       @default(0)
+  created_at                  DateTime? @db.DateTime(0)
+  updated_at                  DateTime? @db.DateTime(0)
+  users_applications_coupons  users_applications_coupons[]
+}
+model coupons_group_product {
+  coupons_group_product_id Int               @id @default(autoincrement())
+  coupons_id               Int?
+  main_categories_id       Int?              
+  main_categories          main_categories?  @relation(fields: [main_categories_id], references: [main_categories_id])
+  created_at               DateTime?         @db.DateTime(0)
+  updated_at               DateTime?         @db.DateTime(0)
+}
+model coupons_group_product_no {
+  coupons_group_product_no_id Int       @id @default(autoincrement())
+  coupons_id                  Int?
+  group_product_id            Int?
+  created_at                  DateTime? @db.DateTime(0)
+  updated_at                  DateTime? @db.DateTime(0)
+}
+model coupons_products {
+  coupons_products_id Int       @id @default(autoincrement())
+  coupons_id          Int?
+  list_products_id    Int?
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model coupons_products_no {
+  coupons_products_no_id Int       @id @default(autoincrement())
+  coupons_id             Int?
+  list_products_id       Int?
+  created_at             DateTime? @db.DateTime(0)
+  updated_at             DateTime? @db.DateTime(0)
+}
+model coupon_checkbox {
+  id              Int       @id @default(autoincrement())
+  name            String?   @db.VarChar(255)
+  created_at      DateTime? @db.DateTime(0)
+  updated_at      DateTime? @db.DateTime(0)
+}
+model coupon_type {
+  id              Int       @id @default(autoincrement())
+  name            String?   @db.VarChar(255)
+  created_at      DateTime? @db.DateTime(0)
+  updated_at      DateTime? @db.DateTime(0)
+  coupons         coupons[]
+}
+model currency {
+  currency_id   Int       @id @default(autoincrement())
+  name          String?   @db.VarChar(255)
+  price_default Decimal?  @default(0.0000) @db.Decimal(10, 4)
+  price         Decimal   @default(0.0000) @db.Decimal(10, 4)
+  status        Int       @default(0)
+  created_at    DateTime? @db.DateTime(0)
+  updated_at    DateTime? @db.DateTime(0)
+  deleted_at    DateTime? @db.DateTime(0)
+}
+model currency_new {
+  currency_name_id   Int       @id @default(autoincrement())
+  product_name       String?   @db.VarChar(255)
+  price_jpy_default  Decimal?  @default(0.0000) @db.Decimal(10, 4)
+  price_thb_default  Int?
+  product_commission Decimal?  @db.Decimal(10, 4)
+  product_price_jpy  Decimal?  @db.Decimal(10, 4)
+  product_price_thb  Int?
+  product_quantity   Decimal?  @db.Decimal(10, 4)
+  fee                Int?
+  status             Int       @default(0)
+  created_at         DateTime? @db.DateTime(0)
+  updated_at         DateTime? @db.DateTime(0)
+  deleted_at         DateTime? @db.DateTime(0)
+}
+model currency_uob {
+  currency_id   Int       @id @default(autoincrement())
+  name          String?   @db.VarChar(255)
+  price_default Decimal?  @default(0.0000) @db.Decimal(10, 4)
+  price_thb     Decimal?  @db.Decimal(10, 4)
+  status        Int       @default(0)
+  created_at    DateTime? @db.DateTime(0)
+  updated_at    DateTime? @db.DateTime(0)
+  deleted_at    DateTime? @db.DateTime(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model district {
+  district_id Int       @id
+  amphur_id   Int?
+  name        String?   @db.VarChar(200)
+  name_en     String?   @db.VarChar(200)
+  is_status   Int?      @default(1) @db.TinyInt
+  created_at  DateTime? @default(now()) @db.DateTime(0)
+  updated_at  DateTime? @default(now()) @db.DateTime(0)
+  deleted_at  DateTime? @db.DateTime(0)
+  @@index([amphur_id, is_status], map: "idx")
+}
+model favorite_products {
+  id         Int       @id @default(autoincrement())
+  user_id    Int?
+  product_id Int?
+  created_at DateTime? @db.DateTime(0)
+}
+model form_product {
+  form_product_id Int       @id @default(autoincrement())
+  name            String?   @db.VarChar(255)
+  type1           Int       @default(0)
+  type2           Int       @default(0)
+  type3           Int       @default(0)
+  type4           Int       @default(0)
+  type5           Int       @default(0)
+  type6           Int       @default(0)
+  type7           Int?      @default(0)
+  type8           Int       @default(0)
+  created_at      DateTime? @db.DateTime(0)
+  updated_at      DateTime? @db.DateTime(0)
+}
+model group_product {
+  group_product_id Int       @id @default(autoincrement())
+  name             String?   @db.VarChar(255)
+  discount         Int?
+  created_at       DateTime? @db.DateTime(0)
+  updated_at       DateTime? @db.DateTime(0)
+}
+model homepage_products_reviews {
+  homepage_products_reviews_id Int      @id @default(autoincrement())
+  products_reviews_id          Int?
+  created_at                   DateTime @default(now()) @db.DateTime(0)
+  updated_at                   DateTime @default(now()) @db.DateTime(0)
+}
+model homepage_promotions {
+  homepage_promotions_id Int      @id @default(autoincrement())
+  image                  String?  @db.VarChar(255)
+  link                   String?  @db.VarChar(255)
+  created_at             DateTime @default(now()) @db.DateTime(0)
+  updated_at             DateTime @default(now()) @db.DateTime(0)
+}
+model homepage_videos_reviews {
+  homepage_videos_reviews_id Int      @id @default(autoincrement())
+  tiktok_id                  String?  @db.VarChar(255)
+  created_at                 DateTime @default(now()) @db.DateTime(0)
+  updated_at                 DateTime @default(now()) @db.DateTime(0)
+}
+model hotel_trip {
+  hotel_trip_id       Int       @id @default(autoincrement())
+  hotel_name          String?   @db.VarChar(255)
+  city_trip_id        Int?
+  latitude            Decimal   @default(0.0000000) @db.Decimal(10, 7)
+  longitude           Decimal   @default(0.0000000) @db.Decimal(10, 7)
+  image_path          String?   @db.Text
+  detail              String?   @db.Text
+  check_in_time       DateTime? @db.Time(0)
+  check_out_time      DateTime? @db.Time(0)
+  price_start         Int?      @default(0)
+  price_end           Int       @default(0)
+  cancellation_policy String?   @db.Text
+  is_status           Int       @default(1)
+  created_at          DateTime? @db.Timestamp(0)
+  updated_at          DateTime? @db.Timestamp(0)
+  deleted_at          DateTime? @db.DateTime(0)
+}
+model jtr {
+  jtr_id            Int       @id @default(autoincrement())
+  product_no        Int?
+  product_name      String?   @db.Text
+  status            Int       @default(1)
+  status_addproduct Int       @default(0)
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+model linktivity {
+  linktivity_id     BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  id_api            String    @db.Text
+  status            String?   @db.VarChar(255)
+  title             String    @db.VarChar(255)
+  supplier_id       String    @db.VarChar(255)
+  supplier_name     String    @db.VarChar(255)
+  status_addproduct Int       @default(0)
+  created_at        DateTime? @db.Timestamp(0)
+  updated_at        DateTime? @db.Timestamp(0)
+}
+model linktivity_cancel_policies {
+  linktivity_cancel_policies_id BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  linktivity_id                 Int?
+  title                         String?   @db.VarChar(255)
+  description                   String?   @db.VarChar(255)
+  code                          String?   @db.Text
+  charge_type                   String?   @db.VarChar(255)
+  timing_type                   String?   @db.VarChar(255)
+  days                          String?   @db.VarChar(255)
+  seconds                       String?   @db.VarChar(255)
+  forward_apply                 String?   @db.VarChar(255)
+  fee                           String?   @db.VarChar(255)
+  created_at                    DateTime? @db.Timestamp(0)
+  updated_at                    DateTime? @db.Timestamp(0)
+}
+model linktivity_plans {
+  linktivity_plans_id BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  linktivity_id       BigInt?   @db.UnsignedBigInt
+  id                  String?   @db.VarChar(255)
+  title               String?   @db.VarChar(255)
+  confirmation_type   String    @db.VarChar(255)
+  created_at          DateTime? @db.Timestamp(0)
+  updated_at          DateTime? @db.Timestamp(0)
+}
+model linktivity_plans_closed_dates {
+  linktivity_plans_closed_dates_id Int       @id @default(autoincrement())
+  linktivity_id                    Int?
+  linktivity_plans_id              Int?
+  date                             DateTime? @db.Date
+  created_at                       DateTime? @db.Timestamp(0)
+  updated_at                       DateTime? @db.DateTime(0)
+}
+model linktivity_plans_start_times {
+  linktivity_plans_start_times_id BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  linktivity_id                   Int?
+  linktivity_plans_id             BigInt?   @db.UnsignedBigInt
+  id                              String    @db.VarChar(255)
+  time                            String?   @db.Text
+  title                           String    @db.VarChar(255)
+  description                     String    @db.VarChar(255)
+  total_days                      String    @db.VarChar(255)
+  created_at                      DateTime? @db.Timestamp(0)
+  updated_at                      DateTime? @db.Timestamp(0)
+}
+model linktivity_price_information_items {
+  linktivity_price_information_items_id Int       @id @default(autoincrement())
+  linktivity_id                         Int?
+  linktivity_plans_id                   Int?
+  id                                    String?   @db.VarChar(255)
+  name                                  String?   @db.VarChar(255)
+  original_amount                       Int?
+  display_amount                        Int?
+  original_net                          Int?
+  display_net                           Int?
+  start_times_id                        String?   @db.Text
+  start_date                            DateTime? @db.Date
+  end_date                              DateTime? @db.Date
+  required_fields_upon_booking          Int       @default(0)
+  can_be_booking_independ               Int?      @default(0)
+  created_at                            DateTime? @db.Timestamp(0)
+  updated_at                            DateTime? @db.Timestamp(0)
+}
+model linktivity_price_information_items_available_days {
+  linktivity_price_information_items_available_days_id Int       @id @default(autoincrement())
+  linktivity_id                                        Int
+  linktivity_price_information_items_id                Int?
+  name                                                 String?   @db.Text
+  created_at                                           DateTime? @db.DateTime(0)
+  updated_at                                           DateTime? @db.DateTime(0)
+}
+model linktivity_price_information_items_closed_dates {
+  linktivity_price_information_items_closed_dates_id Int       @id @default(autoincrement())
+  linktivity_id                                      Int?
+  linktivity_price_information_items_id              Int?
+  date                                               DateTime? @db.Date
+  created_at                                         DateTime? @db.DateTime(0)
+  updated_at                                         DateTime? @db.DateTime(0)
+}
+model list_package_product {
+  list_package_product_id Int       @id @default(autoincrement())
+  package_product_id      Int?
+  product_id              Int?
+  product_plan_id         Int?
+  count                   Int       @default(0)
+  created_at              DateTime? @db.Timestamp(0)
+  updated_at              DateTime? @db.Timestamp(0)
+}
+model list_products {
+  list_products_id    Int       @id @default(autoincrement())
+  products_id         Int?
+  products_plans_id   Int?
+  name_product        String?   @db.Text
+  code_products       String?   @db.Text
+  code_products_plans String?   @db.Text
+  status              Int?
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model list_trip_planner_product {
+  list_trip_planner_product_id Int       @id @default(autoincrement())
+  trip_planner_id              Int?
+  count                        Int?      @default(0)
+  product_id                   Int?
+  product_plan_id              Int?
+  created_at                   DateTime? @db.Timestamp(0)
+  updated_at                   DateTime? @db.Timestamp(0)
+}
+model log_login_2024_05 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String   @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_login_2024_06 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String   @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_login_2024_07 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String?  @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_login_2024_08 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String?  @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_login_2024_09 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String?  @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_login_2024_10 {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  userAgent     String   @db.VarChar(255)
+  xForwardedFor String?  @db.VarChar(255)
+  realIp        String   @db.VarChar(255)
+  user_id       Int
+  created_at    DateTime @db.DateTime(0)
+  updated_at    DateTime @db.DateTime(0)
+}
+model log_price_2024_04 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_05 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_06 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_07 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  usd_price         Int?
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_08 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  usd_price         Decimal  @db.Decimal(10, 2)
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_09 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  usd_price         Decimal  @db.Decimal(10, 2)
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model log_price_2024_10 {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  products_id       Int
+  products_plans_id Int
+  original_amount   Int
+  usd_price         Decimal  @db.Decimal(10, 2)
+  initial_price     Decimal  @db.Decimal(10, 2)
+  price             Decimal  @db.Decimal(10, 2)
+  discount          Decimal  @default(0.02) @db.Decimal(10, 2)
+  created_at        DateTime @db.DateTime(0)
+  updated_at        DateTime @db.DateTime(0)
+}
+model main_categories {
+  main_categories_id Int                     @id @default(autoincrement())
+  name               String?                @db.VarChar(255)
+  discount           Decimal?               @default(0.00) @db.Decimal(5, 2)
+  created_at         DateTime               @default(now()) @db.Timestamp(0)
+  updated_at         DateTime               @db.DateTime(0)
+  deleted_at         DateTime?              @db.DateTime(0)
+  coupons_group_product coupons_group_product[] // One-to-Many Relation
+}
+model main_sub_categories0 {
+  main_sub_categories0_id Int       @id @default(autoincrement())
+  main_categories_id      Int?
+  name                    String?   @db.VarChar(255)
+  created_at              DateTime  @default(now()) @db.DateTime(0)
+  updated_at              DateTime  @default(now()) @db.DateTime(0)
+  deleted_at              DateTime? @db.DateTime(0)
+}
+model main_sub_categories1 {
+  main_sub_categories1_id Int       @id @default(autoincrement())
+  name                    String?   @db.VarChar(255)
+  created_at              DateTime? @db.DateTime(0)
+  updated_at              DateTime? @db.DateTime(0)
+  deleted_at              DateTime? @db.DateTime(0)
+}
+model main_sub_categories2 {
+  main_sub_categories2_id Int       @id @default(autoincrement())
+  main_sub_categories1_id Int?
+  name                    String?   @db.VarChar(255)
+  discount                Int       @default(0)
+  created_at              DateTime? @db.DateTime(0)
+  updated_at              DateTime? @db.DateTime(0)
+  deleted_at              DateTime? @db.DateTime(0)
+}
+model main_sub_categories3 {
+  main_sub_categories3_id Int       @id @default(autoincrement())
+  main_sub_categories1_id Int?
+  name                    String?   @db.VarChar(255)
+  discount                Int       @default(0)
+  created_at              DateTime? @db.DateTime(0)
+  updated_at              DateTime? @db.DateTime(0)
+  deleted_at              DateTime? @db.DateTime(0)
+}
+model main_sub_categories4 {
+  main_sub_categories4_id Int       @id @default(autoincrement())
+  main_sub_categories1_id Int?
+  name                    String?   @db.VarChar(255)
+  discount                Int       @default(0)
+  created_at              DateTime? @db.DateTime(0)
+  updated_at              DateTime? @db.DateTime(0)
+  deleted_at              DateTime? @db.DateTime(0)
+}
+model migrations {
+  id        Int    @id @default(autoincrement()) @db.UnsignedInt
+  migration String @db.VarChar(255)
+  batch     Int
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model model_trip_planner {
+  model_trip_planner_id Int       @id @default(autoincrement())
+  province_trip_id      Int?
+  number_count          Int?
+  number_day            Int?
+  budget                Int?
+  number_child          Int       @default(0)
+  number_adult          Int       @default(0)
+  created_at            DateTime? @db.Timestamp(0)
+  updated_at            DateTime? @db.Timestamp(0)
+  deleted_at            DateTime? @db.DateTime(0)
+}
+model model_trip_planner_list {
+  model_trip_planner_list_id Int       @id @default(autoincrement())
+  model_trip_planner_id      Int?
+  day                        Int?
+  hotel_trip_id              Int?
+  hotel_start_time           DateTime? @db.Time(0)
+  hotel_end_time             DateTime? @db.Time(0)
+  tourism_trip_id            Int?
+  tourism_trip_start_time    DateTime? @db.Time(0)
+  tourism_trip_end_time      DateTime? @db.Time(0)
+  transport_trip_id          Int?
+  transport_trip_start_time  DateTime? @db.Time(0)
+  transport_trip_end_time    DateTime? @db.Time(0)
+  created_at                 DateTime? @db.Timestamp(0)
+  updated_at                 DateTime? @db.Timestamp(0)
+  deleted_at                 DateTime? @db.DateTime(0)
+}
+model model_trip_planner_product {
+  model_trip_planner_product_id Int       @id @default(autoincrement())
+  model_trip_planner_id         Int?
+  products_id                   Int?
+  products_plans_id             String?   @db.VarChar(255)
+  created_at                    DateTime? @db.Timestamp(0)
+  updated_at                    DateTime? @db.Timestamp(0)
+  deleted_at                    DateTime? @db.DateTime(0)
+}
+model model_trip_planner_product_other {
+  model_trip_planner_product_other_id Int       @id @default(autoincrement())
+  model_trip_planner_id               Int?
+  products_id                         Int?
+  products_plans_id                   Int?
+  created_at                          DateTime? @db.Timestamp(0)
+  updated_at                          DateTime? @db.Timestamp(0)
+  deleted_at                          DateTime? @db.DateTime(0)
+}
+model nearby_places_of_hotel {
+  nearby_places_of_hotel_id Int       @id @default(autoincrement())
+  hotel_trip_id             Int?
+  tourism_trip_id           Int?
+  created_at                DateTime? @db.Timestamp(0)
+  updated_at                DateTime? @db.Timestamp(0)
+}
+model nta {
+  nta_id            Int       @id @default(autoincrement())
+  id_index          Int?
+  name              String?   @db.Text
+  status_e_ticket   Int       @default(0)
+  status            Int       @default(1)
+  status_addproduct Int       @default(0)
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+model nta_plans {
+  nta_plans_id Int       @id @default(autoincrement())
+  id_index     Int?
+  days         String?   @db.VarChar(255)
+  ordinary_ad  Int?
+  ordinary_ch  Int?
+  green_ad     Int?
+  green_ch     Int?
+  period_start DateTime? @db.Date
+  period_end   DateTime? @db.Date
+  created_at   DateTime? @db.DateTime(0)
+  updated_at   DateTime? @db.DateTime(0)
+}
+model order {
+  order_id               Int       @id @default(autoincrement())
+  users_applications_id  Int?
+  number_order           String?   @db.Text
+  code_user              String?   @db.VarChar(255)
+  prefix                 Int?
+  firstname              String?   @db.VarChar(255)
+  lastname               String?   @db.VarChar(255)
+  phone_number           String?   @db.VarChar(255)
+  email                  String?   @db.VarChar(255)
+  address                String?   @db.Text
+  district_id            Int?
+  amphur_id              Int?
+  province_id            Int?
+  country_id             Int?
+  postal_code            Int?
+  tracking               String?   @db.Text
+  status                 Int?      @default(0)
+  status_check           Int       @default(0)
+  resp_code              String?   @db.VarChar(200)
+  status_mail            Int?      @default(0)
+  channel_code           String?   @db.VarChar(255)
+  price                  Decimal?  @default(0.00) @db.Decimal(10, 2)
+  vat_price              Decimal?  @default(0.00) @db.Decimal(10, 2)
+  sum_price              Decimal   @default(0.00) @db.Decimal(10, 2)
+  coupons_id             Int?
+  status_voucher         Int       @default(0)
+  status_vat             Int       @default(0)
+  count_voucher_sendmail Int       @default(0)
+  status_cancel          Int       @default(0)
+  created_at             DateTime? @db.DateTime(0)
+  updated_at             DateTime? @db.DateTime(0)
+}
+model order_product {
+  order_product_id         Int       @id @default(autoincrement())
+  order_id                 Int?
+  products_id              Int?
+  products_plans_id        Int?
+  trip_planner_id          Int?
+  adult_count              Int?
+  child_count              Int?
+  products_plans_adult_id  Int?
+  products_plans_child__id Int?
+  status_download          Int       @default(0)
+  created_at               DateTime? @db.DateTime(0)
+  updated_at               DateTime? @db.DateTime(0)
+}
+model order_traveler {
+  order_traveler_id              Int       @id @default(autoincrement())
+  order_id                       Int?
+  order_product_id               Int?
+  products_id                    Int?
+  products_plans_id              Int?
+  type                           String?   @db.VarChar(255)
+  prefix                         String?   @db.VarChar(255)
+  firstname                      String?   @db.VarChar(255)
+  lastname                       String?   @db.VarChar(255)
+  gender                         String?   @db.VarChar(255)
+  birthday                       DateTime? @db.Date
+  day_use                        DateTime? @db.Date
+  time_use                       String?   @db.VarChar(255)
+  day_departure                  DateTime? @db.Date
+  passport                       String?   @db.VarChar(255)
+  address                        String?   @db.Text
+  district_id                    Int?
+  amphur_id                      Int?
+  province_id                    Int?
+  country_id                     Int?
+  postal_code                    Int?
+  nationality_of_passport_holder String?   @db.Text
+  price                          Decimal?  @default(0.00) @db.Decimal(10, 2)
+  session_id                     String?   @db.Text
+  booking_id                     String?   @db.Text
+  voucher                        String?   @db.Text
+  nta_ticket_no                  String?   @db.Text
+  type_nta                       String?   @db.Text
+  jtr_order                      String?   @db.VarChar(255)
+  jtr_status                     Int       @default(0)
+  jtr_url_file                   String?   @db.Text
+  status_qrcode                  Int?      @default(0)
+  status_download                Int       @default(0)
+  path_vouher                    String?   @db.Text
+  created_at                     DateTime? @db.DateTime(0)
+  updated_at                     DateTime? @db.DateTime(0)
+}
+model order_trip_planner {
+  order_trip_planner_id Int       @id @default(autoincrement())
+  order_id              Int?
+  trip_planner_id       Int?
+  created_at            DateTime? @db.Timestamp(0)
+  updated_at            DateTime? @db.Timestamp(0)
+}
+model order_vat_address {
+  order_vat_address_id Int       @id @default(autoincrement())
+  order_id             Int?
+  prefix               String?   @db.VarChar(255)
+  firstname            String?   @db.VarChar(255)
+  lastname             String?   @db.VarChar(255)
+  address              String?   @db.Text
+  district_id          Int?
+  amphur_id            Int?
+  province_id          Int?
+  postal_code          Int?
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime? @db.DateTime(0)
+}
+model package_product {
+  package_product_id Int       @id @default(autoincrement())
+  name               String?   @db.Text
+  price              Decimal?  @default(0.00) @db.Decimal(10, 2)
+  detail             String?   @db.Text
+  user_id            Int?
+  user_id_edit       Int?
+  created_at         DateTime? @db.Timestamp(0)
+  updated_at         DateTime? @db.Timestamp(0)
+}
+model package_product_list {
+  package_product_list_id Int       @id @default(autoincrement())
+  package_product_id      Int?
+  products_id             Int?
+  products_plans_id       Int?
+  created_at              DateTime? @db.Timestamp(0)
+  updated_at              DateTime? @db.Timestamp(0)
+}
+model partner {
+  partner_id Int       @id @default(autoincrement())
+  name       String    @db.VarChar(255)
+  short_type String    @db.VarChar(255)
+  created_at DateTime  @db.DateTime(0)
+  updated_at DateTime  @db.DateTime(0)
+  deleted_at DateTime? @db.DateTime(0)
+}
+model password_reset_tokens {
+  email      String    @id @db.VarChar(255)
+  token      String    @db.VarChar(255)
+  created_at DateTime? @db.Timestamp(0)
+}
+model personal_access_tokens {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  tokenable_type String    @db.VarChar(255)
+  tokenable_id   BigInt    @db.UnsignedBigInt
+  name           String    @db.VarChar(255)
+  token          String    @unique(map: "personal_access_tokens_token_unique") @db.VarChar(64)
+  abilities      String?   @db.Text
+  last_used_at   DateTime? @db.Timestamp(0)
+  expires_at     DateTime? @db.Timestamp(0)
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.Timestamp(0)
+  @@index([tokenable_type, tokenable_id], map: "personal_access_tokens_tokenable_type_tokenable_id_index")
+}
+model phone_verifications {
+  phone_verifications_id Int       @id @default(autoincrement())
+  users_applications_id  Int?
+  phone_number           String?   @db.Text
+  OTP                    String?   @db.VarChar(255)
+  created_at             DateTime? @db.DateTime(0)
+  updated_at             DateTime? @db.DateTime(0)
+}
+model popular_products {
+  popular_product_id Int       @id @default(autoincrement())
+  products_id        Int?
+  created_at         DateTime? @db.DateTime(0)
+  updated_at         DateTime? @db.DateTime(0)
+  @@index([products_id], map: "products_id")
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model postcode {
+  post_id     Int       @id
+  postcode    String?   @db.VarChar(10)
+  district_id Int?
+  is_status   Int?      @default(1) @db.TinyInt
+  created_at  DateTime? @db.DateTime(0)
+  updated_at  DateTime? @db.DateTime(0)
+}
+model prefix {
+  prefix_id  Int       @id @default(autoincrement())
+  name       String?   @db.Text
+  name_en    String?   @db.Text
+  created_at DateTime? @db.DateTime(0)
+  updated_at DateTime? @db.DateTime(0)
+}
+model product_cover_img {
+  product_cover_img_id Int       @id @default(autoincrement())
+  products_id          Int?
+  url_img              String?   @db.VarChar(255)
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime? @db.DateTime(0)
+}
+model product_type {
+  product_type_id Int       @id @default(autoincrement())
+  partner_id      String    @db.VarChar(255)
+  name_type       String    @db.VarChar(255)
+  short_type      String    @db.VarChar(255)
+  created_at      DateTime  @db.DateTime(0)
+  updated_at      DateTime  @db.DateTime(0)
+  deleted_at      DateTime? @db.DateTime(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model products {
+  products_id                      Int       @id @default(autoincrement())
+  id_api                           String?   @db.VarChar(255)
+  product_name                     String?   @db.VarChar(255)
+  product_params                   String?   @db.Text
+  group_product_id                 Int?
+  product_type_id                  Int?
+  code_products                    String?   @db.Text
+  type_form_linktivity             Int?
+  type_form_airalo                 Int?
+  promotion_start_date             DateTime? @db.Date
+  promotion_start_time             DateTime? @db.Time(0)
+  promotion_end_date               DateTime? @db.Date
+  promotion_end_time               DateTime? @db.Time(0)
+  desciption_name                  String?   @db.Text
+  highlight_name                   String?   @db.Text
+  about_us_name                    String?   @db.Text
+  special_offer_name               String?   @db.Text
+  voucher_note_name                String?   @db.Text
+  contact_name                     String?   @db.Text
+  desciption_name_title            String    @default("รายละเอียดสินค้า") @db.VarChar(255)
+  highlight_name_title             String    @default("เส้นทางครอบคลุม") @db.VarChar(255)
+  about_us_name_title              String    @default("ขบวนรถไฟที่ใช้งานได้") @db.VarChar(255)
+  special_offer_name_title         String    @default("สิทธิพิเศษ") @db.VarChar(255)
+  voucher_note_name_title          String    @default("การแลก Voucher") @db.VarChar(255)
+  contact_name_title               String    @default("เงื่อนไขเป็นไปตามที่บริษัทกำหนด\t") @db.VarChar(255)
+  product_return_name_title        String    @default("เงื่อนไขคืนสินค้า\t") @db.VarChar(255)
+  product_return_policy_name_title String    @default("เงื่อนไขเปลี่ยนสินค้า") @db.VarChar(255)
+  product_return_name              String?   @db.Text
+  product_return_policy_name       String?   @db.Text
+  status                           Int?      @default(0)
+  promotion_state                  Int       @default(0)
+  user_id_created                  Int?
+  user_id_update                   Int?
+  source                           String?   @db.Text
+  status_popular                   Int       @default(0)
+  status_confirm                   Int       @default(0)
+  created_at                       DateTime? @db.DateTime(0)
+  updated_at                       DateTime? @db.DateTime(0)
+  @@index([product_name(length: 250)], map: "product_name")
+}
+model products_about_us {
+  products_about_us_id Int       @id @default(autoincrement())
+  products_id          Int?
+  url_img              String?   @db.VarChar(255)
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime? @db.DateTime(0)
+}
+model products_contact {
+  products_contact_id Int       @id @default(autoincrement())
+  products_id         Int?
+  url_img             String?   @db.VarChar(255)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model products_desciptionimg {
+  products_desciptionimg_id Int       @id @default(autoincrement())
+  products_id               Int?
+  url_img                   String?   @db.VarChar(255)
+  created_at                DateTime? @db.DateTime(0)
+  updated_at                DateTime? @db.DateTime(0)
+}
+model products_highlightimg {
+  products_highlightimg_id Int       @id @default(autoincrement())
+  products_id              Int?
+  url_img                  String?   @db.VarChar(255)
+  created_at               DateTime? @db.DateTime(0)
+  updated_at               DateTime? @db.DateTime(0)
+}
+model products_main_categories {
+  products_main_categories_id Int       @id @default(autoincrement())
+  products_id                 Int?
+  main_categories_id          Int?
+  discount                    Decimal   @default(0.00) @db.Decimal(5, 2)
+  created_at                  DateTime? @db.DateTime(0)
+  updated_at                  DateTime? @db.DateTime(0)
+}
+model products_main_sub_categories1 {
+  products_main_sub_categories1_id Int       @id @default(autoincrement())
+  products_id                      Int?
+  main_sub_categories1_id          Int?
+  created_at                       DateTime? @db.DateTime(0)
+  updated_at                       DateTime? @db.DateTime(0)
+}
+model products_main_sub_categories2 {
+  products_main_sub_categories2_id Int       @id @default(autoincrement())
+  products_id                      Int?
+  main_sub_categories2_id          Int?
+  created_at                       DateTime? @db.DateTime(0)
+  updated_at                       DateTime? @db.DateTime(0)
+}
+model products_main_sub_categories3 {
+  products_main_sub_categories3_id Int       @id @default(autoincrement())
+  products_id                      Int?
+  main_sub_categories3_id          Int
+  created_at                       DateTime? @db.DateTime(0)
+  updated_at                       DateTime? @db.DateTime(0)
+}
+model products_main_sub_categories4 {
+  products_main_sub_categories4_id Int       @id @default(autoincrement())
+  products_id                      Int?
+  main_sub_categories4_id          Int?
+  created_at                       DateTime? @db.DateTime(0)
+  updated_at                       DateTime? @db.DateTime(0)
+}
+model products_plans {
+  products_plans_id   Int       @id @default(autoincrement())
+  products_id         Int?
+  linktivity_plans_id Int?
+  nta_plans_id        Int?
+  airalo_plans_id     String?   @db.VarChar(255)
+  vacay_plans_id      String?   @db.VarChar(255)
+  product_no          Int?
+  day                 String?   @db.VarChar(255)
+  name                String?   @db.VarChar(255)
+  original_amount     Int       @default(0)
+  initial_price       Decimal   @default(0.00) @db.Decimal(10, 2)
+  usd_price           Decimal   @default(0.00) @db.Decimal(10, 2)
+  price               Decimal   @default(0.00) @db.Decimal(10, 2)
+  flash_sale_price    Decimal   @default(0.00) @db.Decimal(10, 2)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+  deleted_at          DateTime? @db.DateTime(0)
+  @@index([products_id], map: "products_id")
+}
+model products_reviews {
+  products_reviews_id Int      @id @default(autoincrement())
+  user_id             Int?
+  products_id         Int?
+  products_plans_id   Int?
+  day                 String?  @db.VarChar(255)
+  order_id            Int?
+  scores              Int      @default(0)
+  comment             String?  @db.Text
+  display_name        Int      @default(0)
+  created_at          DateTime @default(now()) @db.DateTime(0)
+  updated_at          DateTime @default(now()) @db.DateTime(0)
+}
+model products_reviews_images {
+  products_reviews_images_id Int      @id @default(autoincrement())
+  products_reviews_id        Int?
+  image                      String?  @db.VarChar(255)
+  created_at                 DateTime @default(now()) @db.DateTime(0)
+  updated_at                 DateTime @default(now()) @db.DateTime(0)
+}
+model products_reviews_videos {
+  products_reviews_videos_id Int       @id @default(autoincrement())
+  products_reviews_id        Int?
+  video                      String?   @db.VarChar(255)
+  created_at                 DateTime? @db.Timestamp(0)
+  updated_at                 DateTime? @db.Timestamp(0)
+}
+model products_special_offer {
+  products_special_offer_id Int       @id @default(autoincrement())
+  products_id               Int?
+  url_img                   String?   @db.VarChar(255)
+  created_at                DateTime? @db.DateTime(0)
+  updated_at                DateTime? @db.DateTime(0)
+}
+model products_tage {
+  products_tage_id Int       @id @default(autoincrement())
+  products_id      Int?
+  tags_id          Int?
+  created_at       DateTime? @db.DateTime(0)
+  updated_at       DateTime? @db.DateTime(0)
+}
+model products_voucher_note {
+  products_voucher_note_id Int       @id @default(autoincrement())
+  products_id              Int?
+  url_img                  String?   @db.VarChar(255)
+  created_at               DateTime? @db.DateTime(0)
+  updated_at               DateTime? @db.DateTime(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model province {
+  province_id Int       @id
+  region_id   Int?
+  name        String?   @db.VarChar(200)
+  name_en     String?   @db.VarChar(200)
+  is_status   Int?      @default(1) @db.TinyInt
+  created_at  DateTime? @db.DateTime(0)
+  updated_at  DateTime? @db.DateTime(0)
+  @@index([region_id, is_status], map: "idx")
+}
+model province_trip {
+  province_trip_id   Int       @id @default(autoincrement())
+  country_id         Int?
+  province_trip_name String?   @db.VarChar(255)
+  image_path         String?   @db.Text
+  is_status          Int       @default(1)
+  view_check_in      Int       @default(0)
+  status_popular     Int       @default(0)
+  created_at         DateTime? @db.Timestamp(0)
+  updated_at         DateTime? @db.Timestamp(0)
+  deleted_at         DateTime? @db.DateTime(0)
+}
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model rate_point {
+  rate_point_id   Int       @id @default(autoincrement())
+  rate_price      Int?      @default(0)
+  mini_withdrawal Int?
+  max_withdrawal  Int?
+  rate_to_baht    Int?
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+}
+model record_point {
+  record_point_id Int       @id @default(autoincrement())
+  user_id         Int?
+  detail          String?   @db.Text
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+}
+model region_trip {
+  region_trip_id Int       @id @default(autoincrement())
+  country_id     Int?
+  name           String?   @db.VarChar(255)
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.DateTime(0)
+}
+model region_trip_list {
+  region_trip_list_id Int       @id @default(autoincrement())
+  region_trip_id      Int?
+  province_trip_id    Int?
+  created_at          DateTime? @db.Timestamp(0)
+  updated_at          DateTime? @db.Timestamp(0)
+}
+model role {
+  role_id    BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String    @db.VarChar(255)
+  status     Int       @default(1)
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+}
+model sub_type_product {
+  sub_type_product_id Int       @id @default(autoincrement())
+  type_product_id     Int?
+  name                String?   @db.VarChar(255)
+  created_at          DateTime? @default(now()) @db.Timestamp(0)
+  updated_at          DateTime? @default(now()) @db.Timestamp(0)
+}
+model tags {
+  tags_id    Int       @id @default(autoincrement())
+  name       String?   @db.Text
+  status     Int       @default(0)
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+  deleted_at DateTime? @db.DateTime(0)
+}
+model tags_hotel_trip {
+  tags_hotel_trip_id Int       @id @default(autoincrement())
+  hotel_trip_id      Int?
+  tags_id            Int?
+  created_at         DateTime? @db.Timestamp(0)
+  updated_at         DateTime? @db.Timestamp(0)
+}
+model tags_tourism_trip {
+  tags_tourism_trip_id Int       @id @default(autoincrement())
+  tourism_trip_id      Int?
+  tags_id              Int?
+  created_at           DateTime? @db.Timestamp(0)
+  updated_at           DateTime? @db.Timestamp(0)
+}
+model tourism_trip {
+  tourism_trip_id Int       @id @default(autoincrement())
+  city_trip_id    Int?
+  tourism_name    String?   @db.VarChar(255)
+  latitude        Decimal?  @default(0.0000000) @db.Decimal(10, 7)
+  longitude       Decimal?  @default(0.0000000) @db.Decimal(10, 7)
+  detail          String?   @db.Text
+  price           Decimal   @default(0.00) @db.Decimal(10, 2)
+  minPrice        Int       @default(0)
+  maxPrice        Int       @default(0)
+  image_path      String?   @db.Text
+  image_path_450  String?   @db.Text
+  is_status       Int       @default(1)
+  view_check_in   Int       @default(0)
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+  deleted_at      DateTime? @db.DateTime(0)
+}
+model tourism_trip_product {
+  tourism_trip_product_id Int       @id @default(autoincrement())
+  tourism_trip_id         Int?
+  list_products_id        Int?
+  created_at              DateTime? @db.Timestamp(0)
+  updated_at              DateTime? @db.Timestamp(0)
+}
+model train_station_trip {
+  train_station_trip_id Int       @id @default(autoincrement())
+  travel_type_id        Int?
+  city_trip_id          Int?
+  name                  String?   @db.Text
+  latitude              Decimal   @default(0.0000000) @db.Decimal(10, 7)
+  longitude             Decimal   @default(0.0000000) @db.Decimal(10, 7)
+  created_at            DateTime? @db.DateTime(0)
+  updated_at            DateTime? @db.DateTime(0)
+  deleted_at            DateTime? @db.DateTime(0)
+}
+model transport_trip {
+  transport_trip_id Int       @id @default(autoincrement())
+  name              String?   @db.Text
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+model travel_type {
+  travel_type_id Int       @id @default(autoincrement())
+  name           String?   @db.VarChar(255)
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.Timestamp(0)
+}
+model travelpage_how_to_use {
+  travelpage_how_to_use_id Int      @id @default(autoincrement())
+  youtube_src              String?  @db.VarChar(255)
+  created_at               DateTime @default(now()) @db.DateTime(0)
+  updated_at               DateTime @default(now()) @db.DateTime(0)
+}
+model travelpage_using_reviews {
+  travelpage_using_reviews_id Int      @id @default(autoincrement())
+  tiktok_id                   String?  @db.VarChar(255)
+  created_at                  DateTime @default(now()) @db.DateTime(0)
+  updated_at                  DateTime @default(now()) @db.DateTime(0)
+}
+model trip_planner {
+  trip_planner_id     Int       @id @default(autoincrement())
+  name                String?   @db.VarChar(255)
+  user_id             Int?
+  highlights          String?   @db.Text
+  detail              String?   @db.Text
+  number_count        Int?
+  budget              Int?
+  number_child        Int?
+  number_adult        Int?
+  img_map             String?   @db.Text
+  for_user_id         Int?
+  for_trip_planner_id Int?
+  point               Int       @default(0)
+  view                Int       @default(0)
+  status_share        Int       @default(0)
+  status_buy          Int       @default(0)
+  map_image           String?   @db.VarChar(255)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model trip_planner_list {
+  trip_planner_list_id Int       @id @default(autoincrement())
+  trip_planner_id      Int?
+  day                  Int?
+  province_trip_id     Int?
+  start_date           DateTime? @db.Date
+  end_date             DateTime? @db.Date
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime? @db.DateTime(0)
+}
+model trip_planner_list_detail {
+  trip_planner_list_detail_id Int       @id @default(autoincrement())
+  trip_planner_id             Int?
+  trip_planner_list_id        Int?
+  day                         Int?
+  hotel_trip_id               Int?
+  hotel_start_time            DateTime? @db.Time(0)
+  hotel_end_time              DateTime? @db.Time(0)
+  tourism_trip_id             Int?
+  tourism_trip_start_time     DateTime? @db.Time(0)
+  tourism_trip_end_time       DateTime? @db.Time(0)
+  status_check_in             Int       @default(0)
+  transport_trip_id           Int?
+  transport_trip_start_time   DateTime? @db.Time(0)
+  transport_trip_end_time     DateTime? @db.Time(0)
+  created_at                  DateTime? @db.DateTime(0)
+  updated_at                  DateTime? @db.DateTime(0)
+}
+model trip_planner_product {
+  trip_planner_product_id Int       @id @default(autoincrement())
+  trip_planner_id         Int?
+  trip_planner_list_id    Int?
+  products_id             Int?
+  products_plans_id       String?   @db.VarChar(255)
+  created_at              DateTime? @db.DateTime(0)
+  updated_at              DateTime? @db.DateTime(0)
+}
+model trip_planner_product_other {
+  trip_planner_product_other_id Int       @id @default(autoincrement())
+  trip_planner_id               Int?
+  products_id                   Int?
+  products_plans_id             Int?
+  created_at                    DateTime? @db.DateTime(0)
+  updated_at                    DateTime? @db.DateTime(0)
+}
+model trip_planner_view_log {
+  trip_planner_view_id Int       @id @default(autoincrement())
+  trip_planner_id      Int?
+  xForwardedFor        String?   @db.VarChar(255)
+  time_stamp           DateTime? @db.DateTime(0)
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime  @db.DateTime(0)
+}
+model type_product {
+  type_product_id Int       @id @default(autoincrement())
+  name            String?   @db.VarChar(255)
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+}
+model user_sessions {
+  user_sessions_id   Int      @id @default(autoincrement()) @db.UnsignedInt
+  session_id         String   @db.VarChar(255)
+  session_expiration DateTime @db.DateTime(0)
+  user_email         String   @db.VarChar(255)
+  token              String   @db.Text
+  created_at         DateTime @db.DateTime(0)
+  updated_at         DateTime @db.DateTime(0)
+}
+model users {
+  id                BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  username          String    @db.VarChar(255)
+  firstname         String    @db.VarChar(255)
+  lastname          String    @db.VarChar(255)
+  email             String    @unique(map: "users_email_unique") @db.VarChar(255)
+  email_verified_at DateTime? @db.Timestamp(0)
+  password          String    @db.VarChar(255)
+  type              Boolean   @default(false)
+  remember_token    String?   @db.VarChar(100)
+  created_at        DateTime? @db.Timestamp(0)
+  updated_at        DateTime? @db.Timestamp(0)
+}
+model users_applications {
+  users_applications_id Int       @id @default(autoincrement())
+  users_credentials_id  Int?      @unique(map: "users_credentials_id")
+  prefix_id             Int?
+  firstname             String?   @db.VarChar(255)
+  lastname              String?   @db.VarChar(255)
+  email                 String?   @db.VarChar(255)
+  status_confirm_email  Int?      @default(0)
+  birthday              DateTime? @db.Date
+  tel                   String?   @db.VarChar(255)
+  country_id            Int       @default(221)
+  image                 String?   @db.Text
+  status_confirm_phone  Int?      @default(0)
+  google_email          String?   @db.VarChar(255)
+  facebook_email        String?   @db.VarChar(255)
+  point                 Int       @default(0)
+  traveler_full         Int       @default(0)
+  created_at            DateTime? @db.DateTime(0)
+  updated_at            DateTime? @db.DateTime(0)
+  deleted_at            DateTime? @db.DateTime(0)
+}
+model users_applications_address {
+  users_applications_address_id Int      @id @default(autoincrement())
+  users_applications_id         Int?
+  is_default                    Int      @default(0)
+  firstname                     String?  @db.VarChar(255)
+  lastname                      String?  @db.VarChar(255)
+  address                       String?  @db.VarChar(255)
+  province_id                   Int?
+  district_id                   Int?
+  amphur_id                     Int?
+  postal_code                   String?  @db.VarChar(255)
+  tel                           String?  @db.VarChar(255)
+  created_at                    DateTime @default(now()) @db.DateTime(0)
+  updated_at                    DateTime @default(now()) @db.DateTime(0)
+}
+model users_applications_coupons {
+  users_applications_coupons_id Int       @id @default(autoincrement())
+  users_applications_id         Int?
+  coupons_id                    Int?
+  used_at                       DateTime? @db.DateTime(0)
+  usage                         Int?
+  created_at                    DateTime  @default(now()) @db.DateTime(0)
+  updated_at                    DateTime  @default(now()) @db.DateTime(0)
+  coupons                       coupons?  @relation(fields: [coupons_id], references: [coupons_id])
+}
+model users_applications_settings {
+  setting_id                  Int      @id @default(autoincrement())
+  users_applications_id       Int?
+  news_promotions_email       Int      @default(0)
+  news_promotions_sms         Int      @default(0)
+  notifications_email         Int      @default(0)
+  notifications_sms           Int      @default(0)
+  notifications_account_email Int      @default(0)
+  notifications_account_sms   Int      @default(0)
+  created_at                  DateTime @default(now()) @db.DateTime(0)
+  updated_at                  DateTime @default(now()) @db.DateTime(0)
+}
+model users_applications_transfers {
+  users_applications_transfers_id Int      @id @default(autoincrement())
+  users_applications_id           Int?
+  full_name                       String   @db.VarChar(255)
+  address                         String   @db.Text
+  bank_name                       String   @db.VarChar(100)
+  account_number                  String   @db.VarChar(50)
+  email                           String   @db.VarChar(255)
+  created_at                      DateTime @default(now()) @db.Timestamp(0)
+  updated_at                      DateTime @default(now()) @db.Timestamp(0)
+}
+model users_applications_travelers {
+  traveler_id           Int       @id @default(autoincrement())
+  users_applications_id Int?
+  firstname             String?   @db.VarChar(255)
+  lastname              String?   @db.VarChar(255)
+  firstname_passport    String?   @db.VarChar(255)
+  lastname_passport     String?   @db.VarChar(255)
+  country_passport_id   Int?
+  prefix_id             Int?
+  gender_id             Int?
+  birthday              DateTime? @db.Date
+  passport              String?   @db.VarChar(255)
+  is_booker             Int?
+  status_full           Int       @default(0)
+  created_at            DateTime  @default(now()) @db.DateTime(0)
+  updated_at            DateTime  @default(now()) @db.DateTime(0)
+}
+model users_applications_travelers_authentication {
+  users_applications_travelers_authentication_id Int       @id @default(autoincrement())
+  traveler_id                                    Int?
+  id_card                                        String?   @db.VarChar(255)
+  expiration_date                                DateTime? @db.Date
+  issue_date                                     DateTime? @db.Date
+  card_issue_location                            String    @db.VarChar(255)
+  created_at                                     DateTime  @default(now()) @db.DateTime(0)
+  updated_at                                     DateTime  @default(now()) @db.DateTime(0)
+}
+model users_applications_travelers_contact {
+  users_applications_travelers_contact_id Int      @id @default(autoincrement())
+  traveler_id                             Int?
+  country_code                            Int?
+  tel                                     String?  @db.VarChar(255)
+  email                                   String   @db.VarChar(255)
+  created_at                              DateTime @default(now()) @db.DateTime(0)
+  updated_at                              DateTime @default(now()) @db.DateTime(0)
+}
+model users_applications_travellers_address {
+  users_applications_travelers_address_id Int      @id @default(autoincrement())
+  traveler_id                             Int?
+  address                                 String?  @db.VarChar(255)
+  province_id                             Int?
+  district_id                             Int?
+  amphur_id                               Int?
+  postal_code                             String?  @db.VarChar(255)
+  created_at                              DateTime @default(now()) @db.Timestamp(0)
+  updated_at                              DateTime @default(now()) @db.DateTime(0)
+}
+model users_company {
+  users_company_id Int       @id @default(autoincrement())
+  username         String?   @db.VarChar(255)
+  password         String?   @db.Text
+  company_name     String?   @db.Text
+  firstname        String?   @db.VarChar(255)
+  lastname         String?   @db.VarChar(255)
+  phone            String?   @db.VarChar(20)
+  email            String?   @db.VarChar(255)
+  created_at       DateTime? @db.Timestamp(0)
+  updated_at       DateTime? @db.Timestamp(0)
+}
+model users_credentials {
+  users_credentials_id Int       @id @default(autoincrement())
+  email                String?   @db.VarChar(255)
+  password             String?   @db.VarChar(255)
+  google_id            String?   @db.VarChar(255)
+  facebook_id          String?   @db.VarChar(255)
+  session_id           String?   @db.VarChar(255)
+  created_at           DateTime? @db.DateTime(0)
+  updated_at           DateTime? @db.DateTime(0)
+  deleted_at           DateTime? @db.DateTime(0)
+}
+model users_credentials_address {
+  users_credentials_address_id Int       @id @default(autoincrement())
+  users_credentials_id         Int?
+  users_applications_id        Int?
+  prefix                       String?   @db.VarChar(255)
+  firstname                    String?   @db.VarChar(255)
+  lastname                     String?   @db.VarChar(255)
+  phone_number                 String?   @db.VarChar(10)
+  address                      String?   @db.Text
+  district_id                  Int?
+  amphur_id                    Int?
+  province_id                  Int?
+  country_id                   Int?
+  postal_code                  Int?
+  created_at                   DateTime? @db.DateTime(0)
+  updated_at                   DateTime? @db.DateTime(0)
+}
+model vc_order {
+  id                Int       @id @default(autoincrement())
+  order_id          Int?
+  order_traveler_id Int?
+  orderId           String?   @db.VarChar(255)
+  refOrder          String?   @db.VarChar(255)
+  number_order      String?   @db.VarChar(255)
+  url               String?   @db.VarChar(255)
+  isVerified        String?   @db.VarChar(255)
+  status            Int?
+  created_at        DateTime? @db.DateTime(0)
+  updated_at        DateTime? @db.DateTime(0)
+}
+model vc_orderdetail {
+  id              Int       @id @default(autoincrement())
+  vc_order_id     Int?
+  orderId         String?   @db.VarChar(255)
+  iccid           String?   @db.VarChar(255)
+  smdpAddress     String?   @db.VarChar(255)
+  activationCode  String?   @db.VarChar(255)
+  lpa             String?   @db.VarChar(255)
+  accessPointName String?   @db.VarChar(255)
+  phoneNumber     String?   @db.VarChar(255)
+  rechargeable    String?   @db.VarChar(255)
+  valid           Int?
+  resellerCost    Decimal?  @db.Decimal(10, 2)
+  created_at      DateTime? @db.DateTime(0)
+  updated_at      DateTime? @db.DateTime(0)
+}
+model vc_packages {
+  id                  Int       @id @default(autoincrement())
+  pk_id               String?   @db.VarChar(255)
+  name                String?   @db.VarChar(255)
+  price               Decimal?  @db.Decimal(10, 2)
+  discount            Decimal?  @db.Decimal(10, 2)
+  wholesale_price     Decimal?  @db.Decimal(10, 2)
+  data_details        String?   @db.VarChar(255)
+  resource            String?   @db.VarChar(255)
+  brand               String?   @db.VarChar(255)
+  type                String?   @db.VarChar(255)
+  system              String?   @db.VarChar(255)
+  totalGB             Decimal?  @db.Decimal(10, 1)
+  validity_date       Int?
+  usage_days_count    String?   @db.VarChar(255)
+  cut_off_time        String?   @db.VarChar(255)
+  apn                 String?   @db.VarChar(255)
+  activate_within     String?   @db.VarChar(255)
+  check_usage         Int?
+  remark              String?   @db.VarChar(255)
+  G_5G                String?   @map("4G_5G") @db.VarChar(255)
+  supported_countries String?   @db.VarChar(255)
+  region              Int?
+  network             String?   @db.VarChar(255)
+  status              Int?      @default(0)
+  created_at          DateTime? @db.DateTime(0)
+  updated_at          DateTime? @db.DateTime(0)
+}
+model vc_region {
+  id         Int       @id @default(autoincrement())
+  name       String?   @db.VarChar(255)
+  status     Int?
+  created_at DateTime? @db.DateTime(0)
+  updated_at DateTime? @db.DateTime(0)
+}
+model withdrawals {
+  withdrawals_id                  Int                 @id @default(autoincrement())
+  user_id                         Int
+  users_applications_transfers_id Int?
+  number_withdrawals              String?             @db.VarChar(255)
+  amount                          Int?
+  status                          withdrawals_status? @default(pending)
+  withdrawal_date                 DateTime            @default(now()) @db.Timestamp(0)
+  note                            String?             @db.Text
+  created_at                      DateTime            @default(now()) @db.Timestamp(0)
+  updated_at                      DateTime            @default(now()) @db.Timestamp(0)
+}
+model genders {
+  genders_id Int      @id @default(autoincrement())
+  name_th    String?  @db.VarChar(255)
+  name_en    String?  @db.VarChar(255)
+  created_at DateTime @default(now()) @db.DateTime(0)
+  updated_at DateTime @default(now()) @db.DateTime(0)
+}
+model language_values {
+  language_values_id Int      @id @default(autoincrement())
+  page               String?  @db.VarChar(255)
+  variable           String?  @db.VarChar(255)
+  value_th           String?  @db.VarChar(255)
+  value_en           String?  @db.VarChar(255)
+  value_zh_cn        String?  @db.VarChar(255)
+  created_at         DateTime @default(now()) @db.DateTime(0)
+  updated_at         DateTime @default(now()) @db.DateTime(0)
+}
+model users_applications_confirm_email_pending {
+  users_applications_confirm_email_pending_id Int      @id @default(autoincrement())
+  reference                                   String?  @db.VarChar(255)
+  users_applications_id                       Int?
+  created_at                                  DateTime @default(now()) @db.DateTime(0)
+  updated_at                                  DateTime @default(now()) @db.DateTime(0)
+}
+model users_applications_reset_password_pending {
+  users_applications_reset_password_pending_id Int      @id @default(autoincrement())
+  reference                                    String?  @db.VarChar(255)
+  email                                        String?  @db.VarChar(255)
+  created_at                                   DateTime @default(now()) @db.DateTime(0)
+  updated_at                                   DateTime @default(now()) @db.DateTime(0)
+}
+enum withdrawals_status {
+  pending
+  completed
+  failed
+}

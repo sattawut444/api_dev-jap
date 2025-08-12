@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      .horizontal-line {
+        border-top: 1px solid rgba(0, 0, 0, 0.1);
+        margin: 20px 0;
+      }
+
+      .footer {
+        background-color: #ff0000;
+        color: #fff;
+        text-align: center;
+        padding: 16px 0;
+        border-radius: 0 0 16px 16px;
+      }
+
+      .footer p {
+        margin: 8px 0;
+      }
+
+      .footer a {
+        color: #fff;
+        text-decoration: none;
+      }
+
+      .footer a:hover {
+        text-decoration: underline;
+      }
+
+      .footer-icons img {
+        width: 24px;
+        height: 24px;
+        margin: 0 8px;
+      }
+    </style>
+  </head>
+  <body style="margin: 0; padding: 0 16px">
+    <div
+      style="
+        background: #f6f6f6;
+        max-width: 1280px;
+        width: 100%;
+        padding: 32px;
+        margin: 0 auto;
+      "
+    >
+      <div
+        style="
+          max-width: 1024px;
+          width: 100%;
+          margin: 0 auto;
+          background: #ffffff;
+          border-radius: 16px;
+        "
+      >
+        <div>
+          <img src="https://api.japanallpass.com/api/order/img/HeaderMailJAP.jpg" style="max-width: 100%; border-radius : 16px 16px  0 0;" alt="" />
+        </div>
+
+        <div style="padding: 32px">
+          <div style="margin-bottom: 32px">
+            <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+              เรียน คุณลูกค้า
+            </p>
+          </div>
+          <div>
+            <p style="font-weight: bold; font-size: 16px; margin-bottom: 16px">
+              หมายเลขอ้างอิงการจอง : <span style="font-weight: normal;">{invoiceNo}</span>
+            </p>
+          </div>
+
+          <div style="margin-bottom: 32px">
+            <p style="margin-bottom: 16px;">ขอขอบคุณที่เลือกใช้บริการ Limon Bus Pass x Japan All Pass</p>
+            <p style="margin-bottom: 16px;">กรุณากรอกข้อมูลรายละเอียดการเดินทางของท่าน ผ่านช่องทาง Google form (ตามลิงค์แนบ)
+                <span style="color: red;">** กรุณาเลือกแบบฟอร์ม ให้ตรงตามที่สั่งซื้อไว้นะคะ **</span>
+            </p>
+            <div style="margin-bottom: 16px">
+                <p><span style="background-color: yellow;">1. Link สําหรับเส้นทาง OSAKA-TAKAYAMA 5 DAYS (ROUND TRIP)</span></p>
+                <a target="_blank" href="https://docs.google.com/forms/d/e/1FAIpQLSc5E_TKp62DAXtV52lSqt_kIlH0qmTttEfdO7qoIFGJ2_Z2GA/viewform">
+                  https://docs.google.com/forms/d/e/1FAIpQLSc5E_TKp62DAXtV52lSqt_kIlH0qmTttEfdO7qoIFGJ2_Z2GA/viewform
+                </a>
+            </div>
+            <div style="margin-bottom: 16px">
+                <p><span style="background-color: yellow;">2.Link สําหรับเส้นทาง TOKYO-TAKAYAMA 5 DAYS (ROUND TRIP)</span></p>
+                <a target="_blank" href="https://docs.google.com/forms/d/e/1FAIpQLSfSnAuP06cozGDbXbkpXNCt-ciiJzOMSSK44zWM8_Mr94Mx_g/viewform">
+                  https://docs.google.com/forms/d/e/1FAIpQLSfSnAuP06cozGDbXbkpXNCt-ciiJzOMSSK44zWM8_Mr94Mx_g/viewform
+                </a>
+            </div>
+            <div style="margin-bottom: 16px">
+                <p><span style="background-color: yellow;">3.Link สําหรับเส้นทาง GOLDEN ROUTE 5 DAYS & 7 DAYS (ONE WAY)</span></p>
+                <a target="_blank" href="https://docs.google.com/forms/d/e/1FAIpQLSeLQy9uds8OcX4hseUl0wxsWsUzl3OzRW-MXXUQ3nm_wPSe-w/viewform">
+                  https://docs.google.com/forms/d/e/1FAIpQLSeLQy9uds8OcX4hseUl0wxsWsUzl3OzRW-MXXUQ3nm_wPSe-w/viewform
+                </a>
+            </div>
+            <p style="margin-bottom: 32px;">คุณลูกค้าสามารถดูรายละเอียดรอบรถบัสในแบบฟอร์ม พร้อมทําการส่งกลับให้ทางแอดมินเพื่อดําเนินการจองที่นั่งต่อไป</p>
+            <div>
+                <p style="margin-bottom: 16px;"><strong>หมายเหตุ</strong></p>
+                <ul>
+                    <li>เมื่อท่านทําการยืนยันการส่งข้อมูลแบบฟอร์มแล้ว จะไม่สามารถเปลี่ยนแปลงแก้ไขได้ (มีค่าธรรมเนียมหากเปลี่ยนแปลงภายหลัง)</li>
+                    <li>ในกรณีที่รอบรถบัสเต็ม เจ้าหน้าที่จะติดต่อกลับ เพื่อทําการปรับรอบเวลาการเดินทาง</li>
+                </ul>
+            </div>
+          </div>
+
+          <div class="horizontal-line"></div>
+
+          <div>
+            <p style="margin-bottom: 4px; font-size: 16px">ขอบพระคุณค่ะ</p>
+            <p style="margin-bottom: 4px; font-size: 16px">Best Regards,</p>
+            <p style="margin-bottom: 4px; font-size: 16px">JAPAN ALL PASS</p>
+            <p style="margin-bottom: 4px; font-size: 16px">
+              Tel. : 02 514 7473
+            </p>
+            <p style="margin-bottom: 4px; font-size: 16px">
+              Line ID : @japanallpass
+            </p>
+            <p style="margin-bottom: 4px; font-size: 16px">
+              E-mail : info@japanallpass.com
+            </p>
+            <p style="margin-bottom: 4px; font-size: 16px">
+              Facebook :
+              <a
+                href="https://www.facebook.com/japanallpass"
+                target="_blank"
+                style="color: #0548a7; word-wrap: break-word"
+                >https://www.facebook.com/japanallpass</a
+              >
+            </p>
+            <p style="margin-bottom: 4px; font-size: 16px">
+              Website :
+              <a
+                href="https://japanallpass.com"
+                target="_blank "
+                style="color: #0548a7; word-wrap: break-word"
+                >https://japanallpass.com</a
+              >
+            </p>
+          </div>
+        </div>
+        <div class="footer">
+          <p>ติดต่อเรา และติดตามได้ที่</p>
+          <div class="footer-icons" style="margin-top : 16px">
+            <a href="https://www.facebook.com/japanallpass" target="_blank"><img src="https://api.japanallpass.com/api/order/img/Facebook.png" alt="Facebook"></a>
+            <a href="https://twitter.com" target="_blank"><img src="https://api.japanallpass.com/api/order/img/X.png" alt="Twitter"></a>
+            <a href="https://www.youtube.com" target="_blank"><img src="https://api.japanallpass.com/api/order/img/Youtube.png" alt="YouTube"></a>
+            <a href="https://www.instagram.com" target="_blank"><img src="https://api.japanallpass.com/api/order/img/Intragram.png" alt="Instagram"></a>
+            <a href="https://line.me" target="_blank"><img src="https://api.japanallpass.com/api/order/img/Line.png" alt="Line"></a>
+            <a href="https://www.tiktok.com" target="_blank"><img src="https://api.japanallpass.com/api/order/img/Tiktok.png" alt="TikTok"></a>
+          </div>
+          <p>บริษัท เจแปน ออล พาส จำกัด (Japan All Pass Co., Ltd.)</p>
+          <p>
+            เลขที่ 625 อาคารทัศนียา ห้องเลขที่ ยูนิต ดี ชั้น 5
+            ซอยรามคำแหง 39 ถนนประชาอุทิศแขวงวังทองหลางเขตวังทองหลาง กรุงเทพฯ 10310
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </body>
+</html>

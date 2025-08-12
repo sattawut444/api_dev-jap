@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Purchase Order</title>
+    <link rel="stylesheet" href="./assets/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="./assets/css/receipt.css" />
+  </head>
+  <body>
+    <main class="container my-5" style="max-width: 1280px">
+      <div class="row">
+        <div class="col-12">
+          <!-- บริษัท เจแปน ออล พาส จำกัด -->
+          <section
+            class="d-flex align-items-center justify-content-between gap-3 mb-3 pb-3"
+            style="border-bottom: 1px solid #767676"
+          >
+            <div class="d-flex align-items-center gap-3">
+              <figure class="logo">
+                {logo}
+              </figure>
+              <div class="text-header">
+                <p>บริษัท เจแปน ออล พาส จำกัด</p>
+                <p>JAPAN ALL PASS CO.,LTD.</p>
+              </div>
+            </div>
+
+            <div class="d-flex flex-column fw-bold text-end">
+              <p>ใบสั่งซื้อ</p>
+              <p>Purchase Order</p>
+            </div>
+          </section>
+          <!-- end บริษัท เจแปน ออล พาส จำกัด -->
+
+          <!-- ที่อยู่ -->
+          <section
+            class="d-flex justify-content-between gap-3 text mb-3 text-address"
+          >
+            <p>
+              625 อาคารทัศนียา ชั้น 5 ยูนิต ซี-1 ซอยรามคำแหง 39 ถนนประชาอุทิศ
+              แขวงวังทองหลาง เขตวังทองหลาง กรุงเทพฯ 10310 <br />
+              625 , 5rd FL.Unit C-1 Tasniya Building, Soi Ramkhamhaeng 39,
+              Pracha Uthit Road, Wangthonglang, Wangthonglang, Bangkok 10310
+              <br />
+              TEL.0-2514-7473 FAX : 0-2514-7400 E-Mail : info@japanallpass.com
+              http : //www.japanallpass.com
+            </p>
+
+            <div class="d-flex flex-column text-end">
+              <p>สำนักงานใหญ่ / HEAD OFFICE</p>
+              <p>เลขประจำตัวผู้เสียภาษี 0105549028904</p>
+            </div>
+          </section>
+          <!-- End ที่อยู่ -->
+
+          <!-- Received From -->
+          <section class="d-flex gap-3">
+            <div
+              class="p-3 rounded position-relative aa"
+              style="
+                border: 1px solid #767676;
+                flex-basis: 100%;
+                max-width: 100%;
+              "
+            >
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="mb-3 text">
+                <p>ได้รับจาก :</p>
+                <p>Received From</p>
+              </div>
+              <div class="flex-container" style="display: flex; justify-content: flex-end;">
+                <div class="text">
+                  <p>รหัสลูกค้า</p>
+                  <p>{code_user}</p>
+                </div>
+              </div>
+            </div>
+
+              <div class="text">
+                <p>{name}</p>
+                <p>
+                  {address}
+                </p>
+              </div>
+             
+            </div>
+            
+
+            <div
+              class="p-3 rounded position-relative text"
+              style="border: 1px solid #767676"
+            >
+              <p class="mb-2">
+                เลขที่ / No : <span class="fw-bold"> {no_jp}</span>
+              </p>
+              <p class="mb-2">
+                วันที่ / Date : <span class="fw-bold"> {date}</span>
+              </p>
+            </div>
+          </section>
+          <br>
+          
+          <!--  รหัสสินค้า/บริการ -->
+            <table class="table table-bordered">
+              <thead>
+                <tr>
+                  <th class="align-middle text-center">
+                    ลำดับ
+                  </th>
+                  <th class="align-middle text-center">
+                    รหัสสินค้า
+                  </th>
+                  <th colspan="2" class="align-middle text-center">
+                    รายการสินค้า
+                  </th>
+                  <th class="align-middle text-center">
+                    จำนวน 
+                  </th>
+                  <th class="align-middle text-center">
+                    ราคา/หน่วย 
+                  </th>
+                  
+                  <th class="align-middle text-center">
+                    จำนวนเงิน <br />
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+               
+                {product_list}
+
+                <tr>
+                  <td colspan="4" class="align-middle text-center">
+                    {priceText}
+                  </td>
+                  <td colspan="2" class="align-middle text-center">
+                    ยอดรวม
+                  </td>
+                  <td colspan="2" class="align-middle text-center">
+                    {discount_amount}
+                  </td>
+                 
+                </tr>
+
+               
+                <tr>
+                  <td colspan="6" class="align-middle">คูปอง : {name_coupons}</td>
+                  <td colspan="2" class="align-middle text-center">
+                    {coupons_price}
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="4" class="align-middle"><p class="mb-0 text-start" style="white-space: nowrap;">ชำระโดย: {channel_code}</p>
+                  </td>
+                  <td colspan="2" class="align-middle text-center">
+                    รวมเงินทั้งสิ้น / Total
+                  </td>
+                  <td colspan="2" class="align-middle text-center">
+                    <p class="mb-0">{sum_price}</p>
+                  </td>
+                 
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <!-- End  รหัสสินค้า/บริการ -->
+
+         
+  
+
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

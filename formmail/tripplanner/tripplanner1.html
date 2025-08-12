@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tripplanner PDF</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            background-color: white
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background-color: white;
+            overflow: hidden;
+        }
+
+        .hero-image {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+        }
+
+        .content {
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        .logo img {
+            width: 100%;
+            height: auto;
+        }
+
+        .title {
+            font-size: 48px;
+            font-weight: bold;
+            letter-spacing: 8px;
+            text-align: center;
+        }
+
+        .date {
+            font-size: 24px;
+            color: #333;
+            text-align: center;
+        }
+
+        .thai-text {
+            font-size: 28px;
+            color: #333;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .container-section2 {
+            max-width: 800px;
+            width: 100%;
+            max-height: 1124px;
+            height: 1124px;
+            background-color: white;
+            overflow: hidden;
+        }
+        .table-image {
+            height: 75px;
+            width: 75px;
+            object-fit: cover; /* Ensures images do not get distorted */
+            border-radius: 5px;
+            margin-right: 10px;
+        }
+        .page-break {
+        display: block;
+        page-break-before: always; /* Ensures each section starts on a new page */
+        height: 0;
+        margin: 0;
+        padding: 0;
+    }
+    
+        .trip-section {
+            page-break-before: always; /* Forces a new page for each day's section */
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            page-break-after: auto;
+            font-size: x-small;
+            margin: 10px;
+            border: 0.3px solid rgb(103, 101, 101); /* Thinner border */
+        }
+
+        th, td {
+            border-bottom: 0.3px solid rgb(103, 101, 101); /* Reduce thickness */
+            border-right: 0.3px solid rgb(103, 101, 101);
+            padding: 8px; /* Reduce padding to prevent thick appearance */
+        }
+
+        th {
+            border-top: 0.3px solid rgb(103, 101, 101); /* Ensure uniformity */
+        }
+
+        td:first-child {
+            border-left: 0.3px solid rgb(103, 101, 101); /* Ensure first column has a left border */
+        }
+
+        tbody {
+            display: table-row-group;
+            page-break-inside: avoid; /* Ensures tbody does not break */
+        }
+
+        tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 350px;
+        }
+        .chart-center-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .page-break {
+            display: block;
+            page-break-before: always;
+            height: 0;
+            margin: 0;
+            padding: 0;
+        }
+
+    </style>
+</head>
+<body>
+<body>
+    <!-- Section1 Head -->
+    <div class="container">
+        <img src="${banner-image}" alt="Banner-image" class="hero-image">
+        <div class="content">
+            <div class="logo">
+                <img src="${api_domain_origin}/api/tripplanner/img/jap_logo.webp" alt="JAPAN ALL PASS Logo" style="max-height: 100px; max-width: 200px;">
+            </div>
+            <h1 class="title">JAPAN</h1>
+            <p class="date">${date_range}</p>
+            <p class="thai-text">${name}</p>
+        </div>
+    </div>
+    <!-- Section2 Map image -->
+    <div class="page-break"></div> <!-- Forces new page -->
+    <div class="container-section2" style="background-color: #C0C0C0; position: relative;">
+        <!-- Adding Floating images -->
+         <!-- Image zone top-left -->
+         <div style="position: absolute; top: 30px; left: 50px;">
+            <div style="position: relative; width: 30px; height: 30px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_4.svg" style="height: 16px; width: 16px; position: absolute; top: 0px; left: 0px;"/>
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_4.svg" style="height: 10px; width: 10px; position: absolute; bottom: 0px; right: 0px;"/>
+            </div>
+        </div>
+        <div style="position: absolute; top: 30px; left: 100px;">
+            <div style="position: relative; width: 30px; height: 30px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_4.svg" style="height: 16px; width: 16px; position: absolute; bottom: 0px; right: 0px;"/>
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_4.svg" style="height: 10px; width: 10px; position: absolute; top: 0px; left: 0px;"/>
+            </div>
+        </div>
+         <div style="position: absolute; top: 60px; left: 60px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_1.svg" style="height: 120px; width: 120px;"/>
+         </div>
+         <div style="position: absolute; top: 40px; left: 180px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_3.svg" style="height: 40px; width: 40px;"/>
+         </div>
+         <div style="position: absolute; top: 100px; left: 200px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_6.svg" style="height: 16px; width: 16px;"/>
+         </div>
+         <!-- Image zone top-right -->
+         <div style="position: absolute; top: 20px; right: 50px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_3.svg" style="height: 40px; width: 40px;"/>
+         </div>
+         <!-- Image zone buttom-left  -->
+         <div style="position: absolute; bottom: 110px; left: 110px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_7.svg" style="height: 60px; width: 60px;"/>
+         </div>
+         <!-- Image zone buttom-right  -->
+         <div style="position: absolute; bottom: 30px; right: 60px;">
+            <img src="${api_domain_origin}/api/tripplanner/img/image_section2_2.svg" style="height: 150px; width: 150px;"/>
+         </div>
+        <div style="padding: 80px;">
+                <h1 style="text-align: center;">Travel Map</h1>
+                <div style="background-color: white; margin-top: 20px; height: 900px; border-radius: 5%; display: flex; flex-direction: column; justify-content: space-between; align-items: center;">
+                    <img src="${map_image}" alt="Map-image" class="hero-image" style="padding: 10%; border-radius: 8%;">
+                    <div class="logo" style="padding-bottom: 3%;">
+                        <img src="${api_domain_origin}/api/tripplanner/img/jap_logo.webp" alt="JAPAN ALL PASS Logo" style="max-height: 50px; max-width: 100px;">
+                    </div>
+                </div>
+        </div>
+    </div>
+     <!-- Section3 Trip Detail -->
+    ${trip_section_3}
+    <!--  Section4 Trip Detail Budget -->
+    ${trip_section_4}
+    <!--  Section4 Trip Detail Budget Piechart -->
+    ${trip_section_5}
+</body>
+</html>
