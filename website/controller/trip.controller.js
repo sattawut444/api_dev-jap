@@ -8,7 +8,6 @@ const fs = require("fs").promises;
 const fs2 = require("fs");
 const jwt = require("jsonwebtoken");
 
-
 const getProductScores = async (products_id) => {
   try {
     const reviewQuery = `
@@ -268,19 +267,25 @@ const getProductDetailDataMore = async (value) => {
 
   return rows;
 };
-const botResponse = async (session_id, message_request, base64_file, type, sub_type) => {
+const botResponse = async (
+  session_id,
+  message_request,
+  base64_file,
+  type,
+  sub_type
+) => {
   if (
-    (
-    !message_request ||
-    typeof message_request !== "string" ||
-    message_request.trim().length === 0 ) && !base64_file
+    (!message_request ||
+      typeof message_request !== "string" ||
+      message_request.trim().length === 0) &&
+    !base64_file
   ) {
     return { success: false, message: "Invalid or empty message_request." };
   }
 
   let base64Clean = base64_file;
-  if(base64_file){
-  base64Clean = base64_file.split(",")[1];
+  if (base64_file) {
+    base64Clean = base64_file.split(",")[1];
   }
 
   try {
@@ -293,7 +298,8 @@ const botResponse = async (session_id, message_request, base64_file, type, sub_t
           message_request: message_request,
           type: sub_type,
           base64: base64Clean,
-        }
+        },
+        { timeout: 300000 }
       );
     } else if (type === "ข้อมูลสินค้า") {
       response = await axios.post(
@@ -301,7 +307,8 @@ const botResponse = async (session_id, message_request, base64_file, type, sub_t
         {
           session_id: session_id,
           message_request: message_request,
-        }
+        },
+        { timeout: 300000 }
       );
     } else if (type === "แผนการเดินทางผู้เชี่ยวชาญ") {
       response = await axios.post(
@@ -311,7 +318,8 @@ const botResponse = async (session_id, message_request, base64_file, type, sub_t
           message_request: message_request,
           type: sub_type,
           base64: base64Clean,
-        }
+        },
+        { timeout: 300000 }
       );
     } else {
       response = await axios.post(
@@ -319,7 +327,8 @@ const botResponse = async (session_id, message_request, base64_file, type, sub_t
         {
           session_id: session_id,
           message_request: message_request,
-        }
+        },
+        { timeout: 300000 }
       );
     }
 
@@ -347,6 +356,116 @@ const botResponse = async (session_id, message_request, base64_file, type, sub_t
     return { success: false, message: "เกิดข้อผิดพลาดในการสร้างแผนทริป" };
   }
 };
+const getTripExpenseData = async (trip) => {
+  const [currency_jp_get] = await pool.query(
+    "SELECT * FROM currency_uob WHERE currency_id = 1"
+  );
+  const a_hundred_yen_per_bath = currency_jp_get[0].price_default;
+  const rateYen = parseFloat(parseFloat(a_hundred_yen_per_bath).toFixed(2));
+
+  let transportation_lists = trip.itinerary
+    .flatMap((item) => {
+      const data = item.points.flatMap((point) => {
+        console.log(point);
+        return point.recommended_train_ticket;
+      });
+      return data;
+    })
+    .flat();
+  transportation_lists = [...new Set(transportation_lists)];
+  transportation_lists = transportation_lists.filter((product_id) =>
+    trip.best_train_pass.includes(product_id)
+  );
+  transportation_lists = await Promise.all(
+    transportation_lists.map(async (product_id) => {
+      const [rows] = await pool.query(
+        `SELECT * FROM products WHERE products_id = ?`,
+        [product_id]
+      );
+      if (rows.length === 0) {
+        return null;
+      }
+      const result = await getProductDetailDataMore(rows);
+      return {
+        label: result[0].product_name,
+        price_jpy: parseFloat(
+          (parseFloat(result[0].product_price) * rateYen).toFixed(2)
+        ),
+        price_bht: parseFloat(parseFloat(result[0].product_price).toFixed(2)),
+      };
+    })
+  );
+  transportation_lists = transportation_lists
+    .flat()
+    .filter((item) => item !== null);
+  transportation_overall = {
+    label: "เดินทาง",
+    price_jpy: transportation_lists
+      .map((i) => i.price_jpy)
+      .reduce((a, b) => a + b, 0),
+    price_bht: transportation_lists
+      .map((i) => i.price_bht)
+      .reduce((a, b) => a + b, 0),
+  };
+
+  let attraction_lists = trip.itinerary
+    .flatMap((item) => {
+      const data = item.points.flatMap((point) => {
+        return point.recommended_pass;
+      });
+      return data;
+    })
+    .flat();
+  attraction_lists = [...new Set(attraction_lists)];
+  attraction_lists = await Promise.all(
+    attraction_lists.map(async (product_id) => {
+      const [rows] = await pool.query(
+        `SELECT * FROM products WHERE products_id = ?`,
+        [product_id]
+      );
+      if (rows.length === 0) {
+        return null;
+      }
+      const result = await getProductDetailDataMore(rows);
+      return {
+        label: result[0].product_name,
+        price_jpy: parseFloat(
+          (parseFloat(result[0].product_price) * rateYen).toFixed(2)
+        ),
+        price_bht: parseFloat(parseFloat(result[0].product_price).toFixed(2)),
+      };
+    })
+  );
+  attraction_lists = attraction_lists.flat().filter((item) => item !== null);
+  attraction_overall = {
+    label: "ค่าเข้าชมและอื่นๆ",
+    price_jpy: attraction_lists
+      .map((i) => i.price_jpy)
+      .reduce((a, b) => a + b, 0),
+    price_bht: attraction_lists
+      .map((i) => i.price_bht)
+      .reduce((a, b) => a + b, 0),
+  };
+  overall = {
+    label: "รวม",
+    price_jpy: transportation_overall.price_jpy + attraction_overall.price_jpy,
+    price_bht: transportation_overall.price_bht + attraction_overall.price_bht,
+  };
+
+  const data = {
+    overall: overall,
+    transportation: {
+      overall: transportation_overall,
+      lists: transportation_lists,
+    },
+    attraction: {
+      overall: attraction_overall,
+      lists: attraction_lists,
+    },
+  };
+  console.log({ expenses_data: data, rateYen: rateYen });
+  return { expenses_data: data, rateYen: rateYen };
+};
 const creatingPDF = async (path, trip_id) => {
   let html = await fs.readFile(path, "utf-8");
 
@@ -359,408 +478,859 @@ const creatingPDF = async (path, trip_id) => {
   }
   trip = JSON.parse(trip[0].content);
   const port = process.env.PORT;
-  const markers = trip.itinerary
-    .flatMap((day) => day.points)
-    .map((point) => `${point.latitude},${point.longitude}`)
-    .join("|");
-  const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=Japan&zoom=5&size=1600x900&scale=2&markers=color:red|${markers}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
-  const shortItenerary = trip.itinerary
+  let count = 0;
+  let shortTripItinerary = JSON.parse(JSON.stringify(trip.itinerary));
+  let fullTripItinerary = JSON.parse(JSON.stringify(trip.itinerary));
+  let allRows = shortTripItinerary.flatMap((item, indexItinerary) => {
+    if (indexItinerary === trip.itinerary.length - 1) {
+      item.points.push({}, {}, {}, {});
+    } else {
+      item.points.push({}, {}, {});
+    }
+    return item.points.map((i, index) => {
+      count++;
+      return `
+    ${
+      count === 1
+        ? `
+      <tr>
+        <td align="center" style="${
+          true ? "background-color: #f3f3f3; color: #f3f3f3;" : ""
+        } 
+        padding: 4px; border-right: 1px solid rgba(199, 195, 195, 1);">
+          blank
+        </td>
+        <td style="${true ? "background-color: #f3f3f3;" : ""} padding: 8px;">
+        </td>
+      </tr>
+      `
+        : ""
+    }
+      <tr>
+        <td align="center" style="${
+          count % 2 === 0 ? "background-color: #f3f3f3;" : ""
+        } 
+        padding: 4px; border-right: 1px solid rgba(199, 195, 195, 1);
+          text-decoration: underline;
+          text-decoration-color: #c41411;
+          font-weight: bold;
+        ">
+          ${index === 0 ? item?.day : ""}
+        </td>
+        <td style="${
+          count % 2 === 0 ? "background-color: #f3f3f3;" : ""
+        } padding: 4px;
+        ${
+          i?.location
+            ? ""
+            : count % 2 === 0
+            ? "color: #f3f3f3;"
+            : "color: white;"
+        }
+        padding-left: 32px;
+        ">
+          ${i?.location ? i?.location : "blank"}
+        </td>
+      </tr>
+    `;
+    });
+  });
+
+  function chunkArray(array, chunkSize) {
+    const chunks = [];
+    for (let i = 0; i < array.length; i += chunkSize) {
+      chunks.push(array.slice(i, i + chunkSize));
+    }
+    return chunks;
+  }
+
+  let pages = chunkArray(allRows, 25);
+
+  let shortItenerary = pages
+    .map((pageRows, pageIndex) => {
+
+      return `
+    <div style="
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh; 
+    position: relative; 
+    overflow: hidden;
+    ">
+    <div style="display: flex;">
+  <div style="position: relative;">
+  <div style="
+      background-color: rgb(30 41 59);
+      color: white;
+      border-top-left-radius: 22px;
+      border-bottom-left-radius: 22px;
+      writing-mode: vertical-lr;
+      text-align: center;
+      font-weight: 400;
+      font-size: 36px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(180deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      top: 40%;
+  ">
+    แผนการเดินทาง
+  </div>
+    <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      top: -3%;
+      left: -170px;
+  ">
+  </div>
+  <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      bottom: -3%;
+      left: -170px;
+  ">
+  </div>
+  </div>
+  
+
+  <!-- Table -->
+  <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh;">
+     <div
+        style="
+          display: flex;
+          justify-content: center;
+          width: 100%;
+          position: relative;
+          padding-bottom: 0px;
+        "
+      >
+        <div
+          style="
+            background-color: rgb(30 41 59);
+            color: white;
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 16px;
+            min-height: 65px;
+            width: 320px;
+            border-bottom-left-radius: 32px;
+            border-bottom-right-radius: 32px;
+            z-index: 1;
+          "
+        >
+          <h1 style="font-size: 40px; font-weight: bold;">
+            Japan ${trip.days} วัน ${trip.days - 1} คืน
+          </h1>
+        </div>
+  </div>
+  <div style="flex: 1; width: 810px;">
+  <div style="max-height: 90%;  height: auto; width: 100%; display: flex; justify-content: center;">
+    <table style="border-collapse: collapse; width: 70%;">
+      <thead>
+        <tr>
+          <th style="min-width: 30%; border-bottom: 2px solid #343a40; padding: 8px; font-weight: bold;">วันที่</th>
+          <th style="min-width: 70%; border-bottom: 2px solid #343a40; padding: 8px; font-weight: bold;">ไฮไลท์</th>
+        </tr>
+      </thead>
+      <tbody style="border-bottom: 2px solid #343a40; border-top: 2px solid #343a40;">
+        ${pageRows.join("")}
+      </tbody>
+    </table>
+  </div>
+  </div>
+  </div>
+
+  <div style="position: relative;">
+        <div style="
+      background-color: rgb(30 41 59);
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      top: -3%;
+      right: -170px;
+  ">
+  </div>
+    <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      top: 5%;
+      right: -170px;
+  ">
+  </div>
+   <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      bottom: -15%;
+      right: -150px;
+  ">
+  </div>
+     <div style="
+      background-color: rgb(30 41 59);
+      color: white;
+      border-radius: 90px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-10deg);
+      width: 200px;
+      height: 350px;
+      position: absolute;
+      bottom: 7%;
+      right: -170px;
+  ">
+  </div>
+  </div>
+</div>
+      </div>
+    </div>
+  <div class="page-break"></div>
+  `;
+    })
+    .join("\n");
+
+  const fullItenerary = fullTripItinerary
     .map((item) => {
-      const locations = item.points.map((i) => `<p>${i.location}</p>`).join("");
-      console.log(locations);
-      return ` <p style="font-weight: 600">Day ${item.day} - ${item.city}</p>
-          <div>
-            ${locations}
-          </div>`;
+      const activities = item.points.map((i, index) => {
+        const calculateDuration = (timeRange) => {
+          const [startTime, endTime] = timeRange.split(" - ");
+          const start = new Date(`1970-01-01T${startTime}:00`);
+          const end = new Date(`1970-01-01T${endTime}:00`);
+
+          const durationMilliseconds = end - start;
+
+          const hours = Math.floor(durationMilliseconds / (1000 * 60 * 60));
+          const minutes = Math.floor(
+            (durationMilliseconds % (1000 * 60 * 60)) / (1000 * 60)
+          );
+          const formattedHours = String(hours).padStart(2, "0");
+          const formattedMinutes = String(minutes).padStart(2, "0");
+
+          if (startTime && endTime) {
+            return `${formattedHours}:${formattedMinutes}`;
+          }
+          return `ไม่ระบุช่วงเวลา`;
+        };
+
+        return `
+     <div style="display: flex; flex-direction: column; gap: 0px; align-items: center;">
+  <div key="index" style="display: grid; grid-template-columns: 1fr 6fr; gap: 8px; width: 95%;">
+    <div style="display:flex; flex-direction: column; justify-content:center;">
+  ${index+1 !== 1 && (index+1)%7 !== 0?
+    `
+    <div style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; align-items: center;">
+    <div style="border-right: 1px solid black; height: 70px;"></div>
+    <div style="padding-left: 8px;">
+    </div>
+    </div>`:`<div style="height: 70px;"></div>`
+     }
+    <div style="font-size: 18px; font-weight: bold;">
+      ${i.time}
+    </div>
+    ${(index+1)%6 !== 0 && (index+1) !== item.points.length ?
+    `<div style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; align-items: center;">
+    <div style="border-right: 1px solid black; height: 70px;"></div>
+    <div style="padding-left: 8px;">
+    </div>
+    </div>`
+    : `<div style="height: 70px;"></div>`}
+    </div>
+    
+    <div style="display:flex; gap:2; align-items:start;">
+    <div style="width: 350px; height: 140px; overflow: hidden; margin-bottom: 10px; border-radius: 10px;">
+      <img src="${i.url_img ||  "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg"}" alt="image" style="object-fit: cover; height: 100%; width: 100%;"
+      />
+    </div>
+
+    <div style="width: 100%; padding: 10px;">
+      <p style="font-size: 24px; font-weight: bold;">${i.location}</p>
+      <div style="display:flex; flex-direction:column; gap: 2px; margin-top: 8px;">
+      <p style="font-size: 16px; margin-bottom: 5px;"><span style="font-size: 16px; font-weight: bold;">จุดเด่นของสถานที่:</span> ${i.description_highlights? i.description_highlights : "ไม่ระบุ"}</p>
+      <p style="font-size: 16px; margin-bottom: 5px;"><span style="font-size: 16px; font-weight: bold;">ค่าใช้จ่ายโดยประมาณ: ${i.expenses ? `${i.expenses} เยน` : "ไม่ระบุ"}</span></p>
+      <p style="font-size: 16px;"><span style="font-size: 16px; font-weight: bold;">วิธีการเดินทาง:</span> ${i.travel ? i.travel : "ไม่ระบุ"}</p>
+      <div style="display:flex; align-items:center; gap: 16px; width: 100%;">
+  <div style="display:flex; align-items:center; gap: 8px; margin-top: 4px;">
+    <img src="http://127.0.0.1:${port}/trip-pdf-images/time-icon.png" style="width: 16px; height: 16px;"/>
+    <span style="color: #e51c23; font-size: 14px;">${calculateDuration(i.time)} ชั่วโมง</span>
+  </div>
+  <div style="display:flex; align-items:center; gap: 8px;">
+    <img src="http://127.0.0.1:${port}/trip-pdf-images/score-icon.png" style="width: 16px; height: 16px;"/>
+    <span style="color: #e51c23; font-size: 14px;">${i.score} คะแนน</span>
+  </div>
+</div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>   
+          `;
+      });
+
+      let pages = chunkArray(activities, 6);
+
+      slicedPages = pages
+        .map(
+          (page) =>
+            `<div style="
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100vh; 
+    position: relative; 
+    overflow: hidden;
+    ">
+      <div
+        style="
+          display: flex;
+          justify-content: center;
+          width: 100%;
+          padding-bottom: 0px;
+        "
+      >
+         <div style="
+      background-color: #000000ff;
+      color: white;
+      border-radius: 30px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(120deg);
+      width: 250px;
+      height: 250px;
+      position: absolute;
+      top: -18%;
+      left: -30px;
+  ">
+  </div>
+          <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 30px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(130deg);
+      width: 250px;
+      height: 250px;
+      position: absolute;
+      top: -18%;
+      left: -110px;
+      z-index: 1;
+  ">
+  </div>
+      <div
+          style="
+            background-color: #e51c23;
+            color: white;
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 16px;
+            min-height: 65px;
+            width: 320px;
+            border-bottom-left-radius: 32px;
+            border-bottom-right-radius: 32px;
+            z-index: 1;
+          "
+        >
+        <h1 style="font-size: 40px; font-weight: bold;">
+            วันที่ ${item.day}: ${item.city}
+          </h1>
+        </div>
+        <div style="
+      background-color: #000000ff;
+      color: white;
+      border-radius: 30px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-120deg);
+      width: 250px;
+      height: 250px;
+      position: absolute;
+      top: -18%;
+      right: -30px;
+  ">
+  </div>
+          <div style="
+      background-color: #e51c23;
+      color: white;
+      border-radius: 30px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(-130deg);
+      width: 250px;
+      height: 250px;
+      position: absolute;
+      top: -18%;
+      right: -110px;
+  ">
+  </div>
+  <div style="
+      background-color: #000000ff;
+      color: white;
+      border-radius: 30px;
+      padding-top: 32px;
+      padding-bottom: 32px;
+      padding-right: 4px;
+      padding-left: 4px;
+      transform: rotate(120deg);
+      width: 250px;
+      height: 250px;
+      position: absolute;
+      top: -18%;
+      left: -30px;
+  ">
+  </div>
+  <div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -420px;
+    left: -10px;
+">
+  <div style="
+    background-color: #000;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -420px;
+    left: 100px;
+">
+  <div style="
+    background-color: #e51c23;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -420px;
+    right: -220px;
+">
+  <div style="
+    background-color: #000000ff;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(120deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -400px;
+    right: -300px;
+">
+  <div style="
+    background-color: #e51c23;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+        </div>
+        <div style="margin-top: 32px; width: 100%;">
+                  ${page.join("")}
+        </div>
+        </div>
+        <div class="page-break"></div>
+    `
+        )
+        .join("");
+
+      return slicedPages;
     })
     .join("");
 
-  const fullItenerary = trip.itinerary
-    .map((item) => {
-      const activities = item.points
-        .map((i, index) => {
-          const calculateDuration = (timeRange) => {
-            const [startTime, endTime] = timeRange.split(" - ");
-            const start = new Date(`1970-01-01T${startTime}:00`);
-            const end = new Date(`1970-01-01T${endTime}:00`);
-
-            const durationMilliseconds = end - start;
-
-            const hours = Math.floor(durationMilliseconds / (1000 * 60 * 60));
-            const minutes = Math.floor(
-              (durationMilliseconds % (1000 * 60 * 60)) / (1000 * 60)
-            );
-            const formattedHours = String(hours).padStart(2, "0");
-            const formattedMinutes = String(minutes).padStart(2, "0");
-
-            if(startTime && endTime){
-            return `${formattedHours}:${formattedMinutes}`;
-            } 
-            return `ไม่ระบุช่วงเวลา`
-          };
-
-          return `
-       <div style="margin-bottom: 16px; margin-top: 30px;">
-        <div
-          style="
-            position: relative;
-            width: 100%;
-            height: 250px;
-            background-image: url('${i.url_img}');
-            background-size: cover;
-            background-position: center;
-            display: flex;
-            align-items: flex-end;
-            justify-content: start;
-            color: white;
-            font-size: 24px;
-            font-weight: bold;
-            box-sizing: border-box;
+  const trip_attractions = trip.itinerary
+    .map((item, _) => {
+      const activities = item.points.map((i, index) => {
+        const html = `
+          <div style="
+            margin-left: 32px;
+            margin-right: 32px; 
+            padding: 12px;
+            border: 1px solid ${
+              (index + 2) % 2 === 0 ? "#000" : "rgb(228, 89, 89)"
+            };
+            background-color: white;
             border-radius: 10px;
-            margin-bottom: 16px;
-          "
-        >
-          <div
-            style="
-              position: absolute;
-              top: 0;
-              left: 0;
-              width: 100%;
-              height: 100%;
-              background: rgba(0, 0, 0, 0.4);
-              border-radius: 10px;
-            "
-          ></div>
-          <div
-            style="
+            display: flex;
+            gap: 16px; 
+          ">
+            <div style="
               position: relative;
-              height: 100%;
+              width: 250px;
+              height: 150px;
+              background-image: url('${i.url_img ||  "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg"}');
+              background-size: cover;
+              background-position: center;
               display: flex;
               align-items: flex-end;
               justify-content: start;
               color: white;
               font-size: 24px;
               font-weight: bold;
-              padding: 20px;
-              z-index: 1;
-            "
-          >
-            Activity & Location: ${i.location}
+              box-sizing: border-box;
+              border-radius: 10px;
+            "></div>
+            <div style="margin-top: 4px;">
+              <p style="font-size: 28px; font-weight: bold; margin-bottom: 16px;">${
+                i.location
+              }</p>
+              <p style="font-size: 18px;">
+                ${i.description ? i.description : "ไม่ระบุรายละเอียด"}
+              </p>
+            </div>
           </div>
-        </div>
-        <div
-          style="
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-          "
-        >
-          <div
-            style="border-right: 1px solid rgb(27, 26, 26); padding-right: 8px"
-          >
-            <h2>${i.time}</h2>
-          </div>
-          <div>
-            <h2>${calculateDuration(i.time)} HOURS</h2>
-          </div>
-        </div>
-        ${
-          i.description
-            ? `<p style="margin-bottom: 16px">
-          ${i.description}
-        </p>`
-            : ""
-        }
-        <div style="display: flex; justify-content: space-between; gap: 8px">
-          <div>
-            <p style="font-weight: 500; margin-bottom: 8px">คะแนนรีวิว</p>
-            <p style="margin-bottom: 16px">${i.score}</p>
-          </div>
-          <div>
-            <p style="font-weight: 500; margin-bottom: 8px">ที่อยู่</p>
-            <p>${i.address}</p>
-          </div>
-        </div>
-        ${
-          i.note
-            ? `<div>
-          <p style="font-weight: 500; margin-bottom: 8px">
-            คำแนะนำสำหรับการท่องเที่ยว
-          </p>
-          <p>${i.note}</p>
-        </div>`
-            : ""
-        }
-      </div>
-      ${
-        (index + 1) % 2 === 0 || item.points.length - 1 === index
-          ? `<div class="page-break"></div>`
-          : ""
-      }
-      `;
-        })
-        .join("");
+        `;
+        return html;
+      });
 
-      return `
-      <div
-        style="
-          background-color: rgb(149, 2, 2);
-          color: white;
-          padding: 16px;
-          margin-bottom: 16px;
-          ${item.day === 1 ? "margin-top: 0px" : "margin-top: 30px;"}
-        "
-      >
-        <h4 style="font-weight: 100">Day ${item.day} - ${item.city}</h4>
-      </div>
-       ${activities}
-    `;
-    })
-    .join("");
+      let pages = chunkArray(activities, 4);
 
-  const itinerary = await Promise.all(
-    trip.itinerary.map(async (item) => {
-      const points = await Promise.all(
-        item.points.map(async (point) => {
-          let recommended_pass_products = [];
-          let recommended_train_ticket_products = [];
-          if (point.recommended_pass) {
-            let rows = [];
-            if (typeof point.recommended_pass === "string") {
-              [rows] = await pool.query(
-                `SELECT * FROM products WHERE products_id = ?`,
-                [point.recommended_pass]
-              );
-            } else {
-              if (point.recommended_pass.length > 0) {
-                const placeholders = await point.recommended_pass
-                  .map((i) => "?")
-                  .join(",");
-                [rows] = await pool.query(
-                  `SELECT * FROM products WHERE products_id IN (${placeholders})`,
-                  point.recommended_pass
-                );
-              }
-            }
-            for (const item of rows) {
-              const [existing_selected_image] = await pool.query(
-                "SELECT * FROM product_cover_img WHERE products_id = ? AND status_home = 1",
-                [item.products_id]
-              );
-              if (existing_selected_image.length > 0) {
-                item.product_cover_img_id =
-                  existing_selected_image[0].product_cover_img_id;
-                item.url_img = existing_selected_image[0].url_img;
-              } else {
-                const [result] = await pool.query(
-                  "SELECT * FROM product_cover_img WHERE products_id = ?",
-                  [item.products_id]
-                );
-                item.product_cover_img_id = result[0].product_cover_img_id;
-                item.url_img = result[0].url_img;
-              }
-            }
-            recommended_pass_products = await getProductDetailDataMore(rows);
-          }
-          if (point.recommended_train_ticket) {
-            let rows = [];
-            if (typeof point.recommended_train_ticket === "string") {
-              [rows] = await pool.query(
-                `SELECT * FROM products WHERE products_id = ?`,
-                [point.recommended_train_ticket]
-              );
-            } else {
-              if (point.recommended_train_ticket.length > 0) {
-                const placeholders = await point.recommended_train_ticket
-                  .map((i) => "?")
-                  .join(",");
-                [rows] = await pool.query(
-                  `SELECT * FROM products WHERE products_id IN (${placeholders})`,
-                  point.recommended_train_ticket
-                );
-              }
-            }
-            for (const item of rows) {
-              const [existing_selected_image] = await pool.query(
-                "SELECT * FROM product_cover_img WHERE products_id = ? AND status_home = 1",
-                [item.products_id]
-              );
-              if (existing_selected_image.length > 0) {
-                item.product_cover_img_id =
-                  existing_selected_image[0].product_cover_img_id;
-                item.url_img = existing_selected_image[0].url_img;
-              } else {
-                const [result] = await pool.query(
-                  "SELECT * FROM product_cover_img WHERE products_id = ?",
-                  [item.products_id]
-                );
-                item.product_cover_img_id = result[0].product_cover_img_id;
-                item.url_img = result[0].url_img;
-              }
-            }
-            recommended_train_ticket_products = await getProductDetailDataMore(
-              rows
-            );
-          }
-          return {
-            ...point,
-            recommended_pass: recommended_pass_products,
-            recommended_train_ticket: recommended_train_ticket_products,
-          };
-        })
+      slicedPages = pages.map(
+        (page) => `
+      <div style="
+         display: flex;
+        flex-direction: column;
+        height: 100vh;
+        width: 100%;
+        overflow: hidden; 
+        position:relative;
+      ">
+        <div style="color: white; margin-bottom: 16px; z-index: 1;">
+          <h1 align="center" style="font-size: 40px; font-weight: bold;">สถานที่ท่องเที่ยว</h1>
+        </div>
+            
+           <div style="
+                width: 270px; 
+              height: 150px; 
+            background-color: #000; 
+            padding: 8px; 
+              display: flex; 
+              justify-content: center; 
+              border-radius: 30px;
+              transform: rotate(-7deg);
+              transform-origin: center; 
+              margin-top: -125px;
+              margin-left: -125px;
+                       position: absolute;
+            top: 30px;
+            left: 45%;
+            ">
+            </div>
+          <div style="
+            width: 270px; 
+            height: 150px; 
+            background-color: #e51c23; 
+            padding: 8px; 
+            display: flex; 
+            justify-content: center; 
+            border-radius: 30px;
+            transform: rotate(-7deg);
+            transform-origin: center; 
+            margin-top: -125px;
+            margin-left: -125px;
+            position: absolute;
+            top: 45px;
+            left: 50%;
+          ">
+          </div>
+
+          <div style="
+              width: 270px; 
+            height: 150px; 
+          background-color: #000; 
+          padding: 8px; 
+            display: flex; 
+            justify-content: center; 
+            border-radius: 30px;
+            transform: rotate(-7deg);
+            transform-origin: center; 
+            margin-top: -125px;
+            margin-left: -125px;
+            position: absolute;
+            top: 40px;
+            left: -10%;
+          ">
+          </div>
+                   <div style="
+              width: 270px; 
+            height: 150px; 
+          background-color: #e51c23; 
+          padding: 8px; 
+            display: flex; 
+            justify-content: center; 
+            border-radius: 30px;
+            transform: rotate(-15deg);
+            transform-origin: center; 
+            margin-top: -125px;
+            margin-left: -125px;
+            position: absolute;
+            top: -20px;
+            left: 15%;
+          ">
+          </div>
+                    <div style="
+              width: 270px; 
+            height: 150px; 
+          background-color: #000; 
+          padding: 8px; 
+            display: flex; 
+            justify-content: center; 
+            border-radius: 30px;
+            transform: rotate(-7deg);
+            transform-origin: center; 
+            margin-top: -125px;
+            margin-left: -125px;
+            position: absolute;
+            top: 50px;
+            right: -22%;
+          ">
+          </div>
+                    <div style="
+              width: 270px; 
+            height: 200px; 
+          background-color: #e51c23; 
+          padding: 8px; 
+            display: flex; 
+            justify-content: center; 
+            border-radius: 30px;
+            transform: rotate(-15deg);
+            transform-origin: center; 
+            margin-top: -125px;
+            margin-left: -125px;
+            position: absolute;
+            top: 120px;
+            right: -30%;
+          ">
+          </div>
+          <div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -400px;
+    left: -10px;
+">
+  <div style="
+    background-color: #000;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -400px;
+    left: 100px;
+">
+  <div style="
+    background-color: #e51c23;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -400px;
+    right: -220px;
+">
+  <div style="
+    background-color: #000000ff;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(120deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+
+<div style="width: 300px; height: 300px; 
+    position: absolute;
+    bottom: -380px;
+    right: -300px;
+">
+  <div style="
+    background-color: #e51c23;
+    color: white;
+    border-radius: 30px;
+    transform: rotate(60deg); /* Large rotation */
+    width: 250px;
+    height: 250px;
+    transform-origin: center; /* Rotate from the center */
+    margin-top: -125px;  /* Offset to center it */
+    margin-left: -125px; /* Offset to center it */
+  ">
+  </div>
+</div>
+
+      <span style="width: 20%; background-color: #e51c23; border-radius: 10px; height: 70px; display: flex; justify-content: center; align-items: center; color: white; padding: 8px; margin: 32px;">
+        <span style="font-size: 40px; font-weight: bold; margin-right:20px;">วันที่ ${item.day}</span>
+      </span>
+
+      <div style="width: 100%;">
+      ${page}
+      </div>
+      </div>
+      <div class="page-break"></div>
+         `
       );
-      return { ...item, points };
-    })
-  );
-
-  let transportation = await Promise.all(
-    itinerary.flatMap((item) => {
-      const points_recommended_train_ticket_existing = item.points
-        .filter((point) => point.recommended_train_ticket)
-        .map((item) => item.recommended_train_ticket);
-      return points_recommended_train_ticket_existing;
-    })
-  );
-  transportation = transportation.flat();
-  transportation = transportation
-    .reduce((acc, product) => {
-      if (!acc.some((p) => p.products_id === product.products_id)) {
-        acc.push(product);
-      }
-      return acc;
-    }, [])
-    .map((item) => {
-      const locations = trip.itinerary
-        .map((item) => {
-          const points = item.points.map((e) => ({ ...e, day: item.day }));
-          return { ...item, points };
-        })
-        .flatMap((item) => item.points)
-        .filter((point) => {
-          return (
-            point?.recommended_train_ticket &&
-            parseInt(point.recommended_train_ticket) ===
-              parseInt(item.products_id)
-          );
-        });
-      return { ...item, locations };
-    });
-
-  let activities = await Promise.all(
-    itinerary.flatMap((item) => {
-      const points_recommended_pass_existing = item.points
-        .filter((point) => point.recommended_pass)
-        .map((item) => item.recommended_pass);
-      return points_recommended_pass_existing;
-    })
-  );
-  activities = activities.flat();
-  activities = activities.reduce((acc, product) => {
-    if (!acc.some((p) => p.products_id === product.products_id)) {
-      acc.push(product);
-    }
-    return acc;
-  }, []);
-
-  const transportation_products = transportation
-    .map((e, i) => `${i + 1}. <p>${e.product_name}</p>`)
-    .join("");
-  const activity_products = activities
-    .map((e, i) => `<p>${i + 1}. ${e.product_name}</p>`)
-    .join("");
-
-  const transportation_total_price = transportation
-    .map((item) => parseFloat(item.product_price))
-    .reduce((a, b) => a + b, 0);
-  const activities_total_price = activities
-    .map((item) => parseFloat(item.product_price))
-    .reduce((a, b) => a + b, 0);
-  const expenditure = [
-    {
-      type: 0,
-      category: "การเดินทาง",
-      amount: transportation_total_price.toFixed(2),
-    },
-    {
-      type: 0,
-      category: "สถานที่ท่องเที่ยว",
-      amount: activities_total_price.toFixed(2),
-    },
-    { type: 0, category: "วางแผนการเดินทาง", amount: (0).toFixed(2) },
-    {
-      type: 1,
-      category: "ยอดรวม",
-      amount: (
-        parseFloat(transportation_total_price) +
-        parseFloat(activities_total_price)
-      ).toFixed(2),
-    },
-  ]
-    .map((item) => {
-      if (item.type === 1) {
-        return `
-            <div style="border: 0.5px solid black; margin-bottom: 16px"></div>
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              gap: 16px;
-              margin-bottom: 16px;
-            "
-          >
-            <h4 style="color: rgb(160, 3, 3)">${item.category}</h4>
-            <h4 style="color: rgb(160, 3, 3)">฿${parseFloat(item.amount)
-              .toFixed(2)
-              .replace(/\d(?=(\d{3})+\.)/g, "$&,")}</h4>
-          </div>
-          <div style="border: 0.5px solid black; margin-bottom: 8px"></div>`;
-      }
-
-      return `  
-           <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              gap: 16px;
-              margin-bottom: 16px;
-            "
-          >
-            <h4 style="font-weight: 100">${item.category}</h4>
-            <h4>฿${parseFloat(item.amount)
-              .toFixed(2)
-              .replace(/\d(?=(\d{3})+\.)/g, "$&,")}</h4>
-          </div>`;
+      return slicedPages.join("");
     })
     .join("");
+
 
   html = html
     .replace("{{pdf_name}}", `${trip.name_trip} - TCODE:${trip_id}`)
+    .replace(
+      "{{pdf_font_DBAdmanXv3.2.2}}",
+      `http://127.0.0.1:${port}/trip-pdf-fonts/DBAdmanXv3.2.2.ttf`
+    )
     .replace(
       "{{pdf_logo}}",
       `http://127.0.0.1:${port}/trip-pdf-images/logo-new.svg`
     )
     .replace(
       "{{logo}}",
-      `http://127.0.0.1:${port}/trip-pdf-images/logo-new.svg`
+      `http://127.0.0.1:${port}/trip-pdf-images/logo-new.png`
     )
     .replace(
       "{{logo2}}",
       `http://127.0.0.1:${port}/trip-pdf-images/Logo-nippon-haku.jpg`
     )
+    .replace(
+      "{{back_page}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/back-page.jpg`
+    )
     .replace("{{trip_title}}", trip.name_trip)
-    .replace("{{trip_banner}}", trip.img)
+    .replace(
+      "{{trip_banner}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/trip-banner.png`
+    )
     .replace("{{trip_days}}", trip.days)
     .replace("{{trip_title2}}", trip.name_trip)
-    .replace("{{trip_map}}", mapUrl)
     .replace("{{trip_short_itinerary}}", shortItenerary)
     .replace("{{trip_full_itinerary}}", fullItenerary)
-    .replace("{{transportation_products}}", transportation_products)
-    .replace("{{activity_products}}", activity_products)
-    .replace("{{trip_expenditure}}", expenditure)
-    .replace("{{trip_note}}", trip.note || "ไม่ระบุ")
-    .replace("{{trip_advice}}", trip.advice || "ไม่ระบุ");
+    .replace(
+      "{{appendix}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/appendix.webp`
+    )
+    .replace("{{trip_attractions}}", trip_attractions)
+    .replace(
+      "{{end_banner_1}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/end_banner_1.jpg`
+    )
+    .replace(
+      "{{end_banner_2}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/end_banner_2.jpg`
+    )
+    .replace(
+      "{{end_banner_3}}",
+      `http://127.0.0.1:${port}/trip-pdf-images/end_banner_3.jpg`
+    );
 
+  console.log(`Creating PDF Html content successfully for ${trip_id}!`)  
   return html;
 };
 const groupTravelersIntoOrderProducts = (travelers) => {
@@ -1155,7 +1725,7 @@ const tripController = {
   chat: async (req, res) => {
     let { title = "ห้องแชทใหม่", type } = req.body;
     const id = uuidv4();
-    if(!title){
+    if (!title) {
       title = "ห้องแชทใหม่";
     }
     console.log("title: ", title);
@@ -1183,7 +1753,13 @@ const tripController = {
     }
   },
   chatMessage: async (req, res) => {
-    let { session_id, sender, content, type = "คำถามทั่วไป", is_image = 0 } = req.body;
+    let {
+      session_id,
+      sender,
+      content,
+      type = "คำถามทั่วไป",
+      is_image = 0,
+    } = req.body;
     const id = uuidv4();
 
     try {
@@ -1205,11 +1781,8 @@ const tripController = {
             .json({ success: false, message: "Missing required fields." });
         }
 
-        if(is_image === 1){
-        content = await uploadImgBase64(
-          content,
-          session_id,
-        );
+        if (is_image === 1) {
+          content = await uploadImgBase64(content, session_id);
         }
 
         await pool.query(
@@ -1238,7 +1811,14 @@ const tripController = {
     }
   },
   botMessage: async (req, res) => {
-    const { session_id, content, type = "คำถามทั่วไป", sub_type="text", base64_file =null, is_image = 0 } = req.body;
+    const {
+      session_id,
+      content,
+      type = "คำถามทั่วไป",
+      sub_type = "text",
+      base64_file = null,
+      is_image = 0,
+    } = req.body;
     const id = uuidv4();
     try {
       req.sessionStore.get(req.sessionID, async (err, sessionData) => {
@@ -1259,7 +1839,13 @@ const tripController = {
             .json({ success: false, message: "Missing required fields." });
         }
 
-        const returnValue = await botResponse(session_id, content, base64_file, type, sub_type);
+        const returnValue = await botResponse(
+          session_id,
+          content,
+          base64_file,
+          type,
+          sub_type
+        );
         if (!returnValue.success) {
           return res.status(500).json({
             message: "ไม่สามารถเชื่อมต่อ AI ได้ กรุณาลองใหม่อีกครั้งภายหลัง",
@@ -1448,14 +2034,21 @@ const tripController = {
         let is_saved = rows[0].is_saved;
 
         //ทำถึงตรงนี้
-        const [trip_chat_session] = await pool.query(`
+        const [trip_chat_session] = await pool.query(
+          `
           SELECT * FROM trip_messages
           JOIN trip_chat_sessions ON
             trip_chat_sessions.id = trip_messages.session_id
           WHERE trip_messages.id = ?
-          `, [id])
-        
-        if(trip_chat_session && trip_chat_session.length > 0 && trip_chat_session[0].is_saved === 1){
+          `,
+          [id]
+        );
+
+        if (
+          trip_chat_session &&
+          trip_chat_session.length > 0 &&
+          trip_chat_session[0].is_saved === 1
+        ) {
           is_saved = 1;
         }
 
@@ -1499,8 +2092,10 @@ const tripController = {
                         [item.products_id]
                       );
                       item.product_cover_img_id =
-                        result[0].product_cover_img_id;
-                      item.url_img = result[0].url_img;
+                        result[0]?.product_cover_img_id || null;
+                      item.url_img =
+                        result[0]?.url_img ||
+                        "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                     }
                   }
                   recommended_pass_products = await getProductDetailDataMore(
@@ -1539,9 +2134,12 @@ const tripController = {
                         "SELECT * FROM product_cover_img WHERE products_id = ?",
                         [item.products_id]
                       );
+
                       item.product_cover_img_id =
-                        result[0].product_cover_img_id;
-                      item.url_img = result[0].url_img;
+                        result[0]?.product_cover_img_id || null;
+                      item.url_img =
+                        result[0]?.url_img ||
+                        "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                     }
                   }
                   recommended_train_ticket_products =
@@ -1557,7 +2155,9 @@ const tripController = {
             return { ...item, points };
           })
         );
-        const productIds = trip.product_list.includes(",")
+        const productIds = Array.isArray(trip.product_list)
+          ? trip.product_list
+          : trip.product_list.includes(",")
           ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
           : [trip.product_list.trim()];
         const placeholders = productIds.map(() => "?").join(", ");
@@ -1579,8 +2179,10 @@ const tripController = {
               "SELECT * FROM product_cover_img WHERE products_id = ?",
               [item.products_id]
             );
-            item.product_cover_img_id = result[0].product_cover_img_id;
-            item.url_img = result[0].url_img;
+            item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+            item.url_img =
+              result[0]?.url_img ||
+              "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
           }
         }
         product_list = await getProductDetailDataMore(product_list);
@@ -1595,6 +2197,16 @@ const tripController = {
         );
         transportation = transportation.flat();
         transportation = transportation
+          .map((t) => {
+            if (
+              trip.best_train_pass
+                .map((i) => parseInt(i))
+                .includes(parseInt(t.products_id))
+            ) {
+              return { ...t, is_the_best: true };
+            }
+            return { ...t, is_the_best: false };
+          })
           .reduce((acc, product) => {
             if (!acc.some((p) => p.products_id === product.products_id)) {
               acc.push(product);
@@ -1612,18 +2224,20 @@ const tripController = {
               })
               .flatMap((item) => item.points)
               .filter((point) => {
-                 if(Array.isArray(point?.recommended_train_ticket)){
-                 return (
-                point?.recommended_train_ticket &&
-                (point.recommended_train_ticket).includes(parseInt(item.products_id))
-              );
-              } else {
-               return (
-                point?.recommended_train_ticket &&
-                parseInt(point.recommended_train_ticket) ===
-                  parseInt(item.products_id)
-              );
-              }
+                if (Array.isArray(point?.recommended_train_ticket)) {
+                  return (
+                    point?.recommended_train_ticket &&
+                    point.recommended_train_ticket.includes(
+                      parseInt(item.products_id)
+                    )
+                  );
+                } else {
+                  return (
+                    point?.recommended_train_ticket &&
+                    parseInt(point.recommended_train_ticket) ===
+                      parseInt(item.products_id)
+                  );
+                }
               });
             return { ...item, locations };
           });
@@ -1645,6 +2259,7 @@ const tripController = {
         }, []);
 
         const transportation_total_price = transportation
+          .filter((item) => item.is_the_best)
           .map((item) => parseFloat(item.product_price))
           .reduce((a, b) => a + b, 0);
         const activities_total_price = activities
@@ -1733,10 +2348,11 @@ const tripController = {
 
       const browser = await puppeteer.launch({
         args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        headless: true,
+        ignoreHTTPSErrors: true,
       });
       const page = await browser.newPage();
-
-      await page.setContent(html, { waitUntil: "networkidle0" });
+     await page.setContent(html, { waitUntil: "load" });
 
       const pdfBuffer = await page.pdf({
         format: "A4",
@@ -1767,15 +2383,17 @@ const tripController = {
 
       const browser = await puppeteer.launch({
         args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        headless: true,
+        ignoreHTTPSErrors: true,
       });
       const page = await browser.newPage();
-
-      await page.setContent(html, { waitUntil: "networkidle0" });
+     await page.setContent(html, { waitUntil: "load" });
 
       const pdfBuffer = await page.pdf({
         format: "A4",
         printBackground: true,
       });
+      console.log(`Prepare pdf page successfully for ${id}`)
 
       await browser.close();
 
@@ -1804,6 +2422,7 @@ const tripController = {
       olderTrip = JSON.parse(olderTrip[0].content);
 
       trip_data = {
+        best_train_pass: trip_data.best_train_pass,
         name_trip: trip_data.name_trip,
         note: trip_data.note,
         advice: trip_data.advice,
@@ -1928,8 +2547,10 @@ const tripController = {
                         [item.products_id]
                       );
                       item.product_cover_img_id =
-                        result[0].product_cover_img_id;
-                      item.url_img = result[0].url_img;
+                        result[0]?.product_cover_img_id || null;
+                      item.url_img =
+                        result[0]?.url_img ||
+                        "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                     }
                   }
                   recommended_pass_products = await getProductDetailDataMore(
@@ -1969,8 +2590,10 @@ const tripController = {
                         [item.products_id]
                       );
                       item.product_cover_img_id =
-                        result[0].product_cover_img_id;
-                      item.url_img = result[0].url_img;
+                        result[0]?.product_cover_img_id || null;
+                      item.url_img =
+                        result[0]?.url_img ||
+                        "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                     }
                   }
                   recommended_train_ticket_products =
@@ -1986,7 +2609,9 @@ const tripController = {
             return { ...item, points };
           })
         );
-        const productIds = trip.product_list.includes(",")
+        const productIds = Array.isArray(trip.product_list)
+          ? trip.product_list
+          : trip.product_list.includes(",")
           ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
           : [trip.product_list.trim()];
         const placeholders = productIds.map(() => "?").join(", ");
@@ -2008,8 +2633,10 @@ const tripController = {
               "SELECT * FROM product_cover_img WHERE products_id = ?",
               [item.products_id]
             );
-            item.product_cover_img_id = result[0].product_cover_img_id;
-            item.url_img = result[0].url_img;
+            item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+            item.url_img =
+              result[0]?.url_img ||
+              "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
           }
         }
         product_list = await getProductDetailDataMore(product_list);
@@ -2023,6 +2650,17 @@ const tripController = {
           })
         );
         transportation = transportation.flat();
+        console.log(trip);
+        transportation = transportation.map((t) => {
+          if (
+            trip.best_train_pass
+              .map((i) => parseInt(i))
+              .includes(parseInt(t.products_id))
+          ) {
+            return { ...t, is_the_best: true };
+          }
+          return { ...t, is_the_best: false };
+        });
         transportation = transportation
           .reduce((acc, product) => {
             if (!acc.some((p) => p.products_id === product.products_id)) {
@@ -2067,6 +2705,7 @@ const tripController = {
         }, []);
 
         const transportation_total_price = transportation
+          .filter((item) => item.is_the_best)
           .map((item) => parseFloat(item.product_price))
           .reduce((a, b) => a + b, 0);
         const activities_total_price = activities
@@ -2084,14 +2723,17 @@ const tripController = {
           [itinerary_id, rows[0].content, average_expense, trip.days, user_id]
         );
 
-        const [trip_chat_session] = await pool.query(`
+        const [trip_chat_session] = await pool.query(
+          `
           SELECT * FROM trip_messages
           JOIN trip_chat_sessions ON
             trip_chat_sessions.id = trip_messages.session_id
           WHERE trip_messages.id = ?
-          `, [trip_id])
-        
-        if(trip_chat_session && trip_chat_session.length > 0){
+          `,
+          [trip_id]
+        );
+
+        if (trip_chat_session && trip_chat_session.length > 0) {
           const chat_session_id = trip_chat_session[0].id;
           await pool.query(
             `UPDATE trip_chat_sessions SET is_saved = ? WHERE id = ?`,
@@ -2099,7 +2741,7 @@ const tripController = {
           );
         }
 
-         await pool.query(
+        await pool.query(
           `UPDATE trip_itineraries SET is_saved = ? WHERE trip_id = ?`,
           [1, trip_id]
         );
@@ -2678,8 +3320,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_pass_products = await getProductDetailDataMore(
@@ -2718,8 +3363,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_train_ticket_products =
@@ -2735,7 +3383,9 @@ const tripController = {
           return { ...item, points };
         })
       );
-      const productIds = trip.product_list.includes(",")
+      const productIds = Array.isArray(trip.product_list)
+        ? trip.product_list
+        : trip.product_list.includes(",")
         ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
         : [trip.product_list.trim()];
       const placeholders = productIds.map(() => "?").join(", ");
@@ -2757,8 +3407,10 @@ const tripController = {
             "SELECT * FROM product_cover_img WHERE products_id = ?",
             [item.products_id]
           );
-          item.product_cover_img_id = result[0].product_cover_img_id;
-          item.url_img = result[0].url_img;
+          item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+          item.url_img =
+            result[0]?.url_img ||
+            "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
         }
 
         //แยกส่วน ประเภทสินค้า
@@ -2847,6 +3499,16 @@ const tripController = {
         })
       );
       transportation = transportation.flat();
+      transportation = transportation.map((t) => {
+        if (
+          trip.best_train_pass
+            .map((i) => parseInt(i))
+            .includes(parseInt(t.products_id))
+        ) {
+          return { ...t, is_the_best: true };
+        }
+        return { ...t, is_the_best: false };
+      });
       transportation = transportation
         .reduce((acc, product) => {
           if (!acc.some((p) => p.products_id === product.products_id)) {
@@ -2865,17 +3527,19 @@ const tripController = {
             })
             .flatMap((item) => item.points)
             .filter((point) => {
-              if(Array.isArray(point?.recommended_train_ticket)){
-                 return (
-                point?.recommended_train_ticket &&
-                (point.recommended_train_ticket).includes(parseInt(item.products_id))
-              );
+              if (Array.isArray(point?.recommended_train_ticket)) {
+                return (
+                  point?.recommended_train_ticket &&
+                  point.recommended_train_ticket.includes(
+                    parseInt(item.products_id)
+                  )
+                );
               } else {
-               return (
-                point?.recommended_train_ticket &&
-                parseInt(point.recommended_train_ticket) ===
-                  parseInt(item.products_id)
-              );
+                return (
+                  point?.recommended_train_ticket &&
+                  parseInt(point.recommended_train_ticket) ===
+                    parseInt(item.products_id)
+                );
               }
             });
           return { ...item, locations };
@@ -2898,6 +3562,7 @@ const tripController = {
       }, []);
 
       const transportation_total_price = transportation
+        .filter((item) => item.is_the_best)
         .map((item) => parseFloat(item.product_price))
         .reduce((a, b) => a + b, 0);
       const activities_total_price = activities
@@ -4194,80 +4859,88 @@ const tripController = {
         if (!sessionData) {
           return res.status(404).json("Session not found");
         }
-      const page = parseInt(req.query.page);
-      const limit = parseInt(req.query.limit); 
-      const offset = (page - 1) * limit;
-      const user_id = sessionData.profile_id;
+        const page = parseInt(req.query.page);
+        const limit = parseInt(req.query.limit);
+        const offset = (page - 1) * limit;
+        const user_id = sessionData.profile_id;
 
-      let rows = [];
-      if(page && limit) {
-         [rows] = await pool.query(`
+        let rows = [];
+        if (page && limit) {
+          [rows] = await pool.query(
+            `
         SELECT * FROM trip_user_favorites 
         JOIN trip_user_itineraries ON
           	trip_user_itineraries.trip_user_itinerary_id = trip_user_favorites.trip_id
         WHERE user_id = ?
         LIMIT ? OFFSET ?
-      `, [user_id, limit, offset]);
-      } else {
-         [rows] = await pool.query(`
+      `,
+            [user_id, limit, offset]
+          );
+        } else {
+          [rows] = await pool.query(
+            `
         SELECT * FROM trip_user_favorites 
         JOIN trip_user_itineraries ON
           	trip_user_itineraries.trip_user_itinerary_id = trip_user_favorites.trip_id
         WHERE user_id = ?
-      `, [user_id]);
-      }
+      `,
+            [user_id]
+          );
+        }
 
-      rows = await Promise.all(
-        rows.map(async (row) => {
-          const content = JSON.parse(row.content);
+        rows = await Promise.all(
+          rows.map(async (row) => {
+            const content = JSON.parse(row.content);
 
-          let is_favorite = 0;
-          const sessionData = await new Promise((resolve, reject) => {
-            req.sessionStore.get(req.sessionID, (err, sessionData) => {
-              if (err) {
-                reject(err);
-              }
-              resolve(sessionData);
+            let is_favorite = 0;
+            const sessionData = await new Promise((resolve, reject) => {
+              req.sessionStore.get(req.sessionID, (err, sessionData) => {
+                if (err) {
+                  reject(err);
+                }
+                resolve(sessionData);
+              });
             });
-          });
-          if (sessionData) {
-            const user_id = sessionData.profile_id;
-            const [rows_user_favorites] = await pool.query(
-              `SELECT * FROM trip_user_favorites WHERE user_id = ? AND trip_id = ?`,
-              [user_id, row.trip_user_itinerary_id]
-            );
-            if (rows_user_favorites && rows_user_favorites.length > 0) {
-              is_favorite = 1;
+            if (sessionData) {
+              const user_id = sessionData.profile_id;
+              const [rows_user_favorites] = await pool.query(
+                `SELECT * FROM trip_user_favorites WHERE user_id = ? AND trip_id = ?`,
+                [user_id, row.trip_user_itinerary_id]
+              );
+              if (rows_user_favorites && rows_user_favorites.length > 0) {
+                is_favorite = 1;
+              }
             }
-          }
 
-          let cities = content.itinerary.map((item) => item.city);
-          cities = [...new Set(cities)];
+            let cities = content.itinerary.map((item) => item.city);
+            cities = [...new Set(cities)];
 
-          return {
-            trip_user_itinerary_id: row.trip_user_itinerary_id,
-            img: content.img,
-            name_trip: content.name_trip,
-            scores: row.scores,
-            days: row.days,
-            cities: cities,
-            average_expense: row.average_expense,
-            is_favorite: is_favorite,
-          };
-        })
-      );
+            return {
+              trip_user_itinerary_id: row.trip_user_itinerary_id,
+              img: content.img,
+              name_trip: content.name_trip,
+              scores: row.scores,
+              days: row.days,
+              cities: cities,
+              average_expense: row.average_expense,
+              is_favorite: is_favorite,
+            };
+          })
+        );
 
-     let [count] = await pool.query(`
+        let [count] = await pool.query(
+          `
         SELECT COUNT(*) AS count FROM trip_user_favorites 
         WHERE user_id = ?
-      `, [user_id]);
-      count = count[0].count;
+      `,
+          [user_id]
+        );
+        count = count[0].count;
 
-      res.json({
-        trips: rows,
-        count: count,
-      });
-
+        res.json({
+          trips: rows,
+          count: count,
+        });
       });
     } catch (err) {
       console.error(err);

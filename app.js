@@ -46,7 +46,8 @@ const favoriteMobileRouter = require("./mobile/routes/favorite.router");
 const searchMobileRouter = require("./mobile/routes/search.router");
 const tripplannerMobileRouter = require("./mobile/routes/tripplanner.router");
 const tripMobileRouter = require("./mobile/routes/trip.router")
-
+const attractionsRouter = require("./website/routes/attractions.router")
+const attractionBackofficeRouter = require("./website/routes/attractionBackoffice.router")
 
 // CORS Configuration
 app.use(cors({
@@ -115,7 +116,7 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 require("./passport"); // Ensure passport strategy setup is correct
-
+ 
 // Static Files Handling
 const imageDirectory = path.join("/home/vhost/nooxs/backofficedevs/public");
 const imageDirectoryApi = path.join("/home/vhost/nooxs/api/public");
@@ -131,6 +132,7 @@ app.use("/fileApiDev", express.static(fileDirectoryApiDev));
 app.use("/public-images", express.static(path.join(__dirname, "/public/images")));
 app.use("/public-videos", express.static(path.join(__dirname, "/public/videos")));
 app.use("/trip-pdf-images", express.static(path.join(__dirname, "/formmail/trip/images")));
+app.use('/trip-pdf-fonts', express.static(path.join(__dirname, '/formmail/trip/fonts')));
 
 // Routes website
 app.use("/api/productlinktivity", productlinktivityRouter);
@@ -159,6 +161,7 @@ app.use("/api/chat", chatRouter);
 app.use("/api/products_package",productsPackageRouter)
 app.use("/api/hotels",hotelsRouter)
 app.use("/api/hotels/backoffice",hotelsBackofficeRouter)
+app.use("/api/attraction/backoffice",attractionBackofficeRouter)
 // app.use("/api/rewards", rewardsRouter);
 // app.use("/api/eki", ekiRouter);
 app.use("/api/trip", tripRouter);
@@ -168,7 +171,7 @@ app.use("/api/favorite/mobile", favoriteMobileRouter);
 app.use("/api/search/mobile", searchMobileRouter);
 app.use("/api/tripplanner/mobile", tripplannerMobileRouter);
 app.use("/api/trip/mobile", tripMobileRouter);
-
+app.use("/api/attractions", attractionsRouter);
 // Example Logout Route
 app.post("/logout", (req, res) => {
   if (!req.session) {

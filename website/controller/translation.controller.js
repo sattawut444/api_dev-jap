@@ -9,7 +9,7 @@ const translationController = {
     let pageCondition = `page IN ("global_variables", "navbar", "footer", "validation")`;
     if (pathname === "/") {
         pageCondition += ` OR page = "homepage"`;
-    } else if (pathname.includes("/login") || pathname.includes("/register") || pathname.includes("/trip")) {
+    } else if (pathname.includes("/login") || pathname.includes("/register") || pathname.includes("/trip") || pathname.includes("/salepage")) {
         pageCondition += ` OR page = "loginpage"`;
         pageCondition += ` OR page = "registerpage"`;
     } else if (pathname.includes("/reset-password")){

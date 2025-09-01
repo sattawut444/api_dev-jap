@@ -99,7 +99,7 @@ router.post("/addstock", hotelsBackofficeController.AddStock);
 router.put("/editstock", hotelsBackofficeController.EditStock);
 router.put("/editstockstatus", hotelsBackofficeController.EditStockStatus);
 router.delete("/deletestock/:id", hotelsBackofficeController.DeleteStock);
-router.get("/roomlist/:room_code", hotelsBackofficeController.GetRoomListRoomCode);
+router.get("/roomlist", hotelsBackofficeController.GetRoomListRoomCode);
 router.get("/museum/:id", hotelsBackofficeController.GetMuseumList);
 router.get("/order/:id", hotelsBackofficeController.GetOrders);
 router.get("/orderconfirm/:id", hotelsBackofficeController.GetOrdersConfirm);
@@ -108,9 +108,11 @@ router.put("/UpdateStatusConfirm", hotelsBackofficeController.UpdateStatusConfir
 router.post("/UpdateOrderPDF",upload.single('file'),hotelsBackofficeController.UpdateOrderPDF);
 router.get("/orderroomlist/:id",hotelsBackofficeController.GetOrderRoomList);
 router.get("/reports/:id",hotelsBackofficeController.GetReports);
-router.get("/sendmail/:id",hotelsBackofficeController.Sendmail);
+router.post("/sendmailreservation",hotelsBackofficeController.SendmailCancelReservation);
 router.get("/checkroomid/:id",hotelsBackofficeController.GetCheckRoomID);
 router.post("/profileimge",upload.array('profile_image',10),hotelsBackofficeController.ImageFrofile);
 router.post("/deleteprofileimge",hotelsBackofficeController.DeleteImageFrofile);
+router.get("/datestock/:id",hotelsBackofficeController.GetDateStock);
+router.get("/mailhokuto/:id",hotelsBackofficeController.SendmailHokuto);
 
 module.exports = router;

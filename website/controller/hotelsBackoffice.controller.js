@@ -28,7 +28,28 @@ function modDri(numId) {
 
   return `${sub1Hex}/${sub2Hex}/${sub3Hex}`;
 }
-
+async function Sendmail(id,mailOptions) {
+    let data = ''
+    transporter.sendMail(mailOptions, async function (error, info) {
+        if (error) {
+          console.log(error);
+          return res
+            .status(500)
+            .send({ status: "failed", message: error.message });
+        } else {
+            let sql = `
+                UPDATE hote_order
+                SET 
+                    status_mail = ?,
+                    updated_at = NOW()
+                WHERE id = ?`
+            const values = [1, id];
+            data = await pool.query(sql, values);
+            return data.affectedRows
+        }
+    });
+  return data.affectedRows === 0
+}
 async function Addimages(req) {
     try {
         const id = req.body.hotel_id
@@ -68,6 +89,8 @@ async function SaveProductPlans(body,image) {
   try {
     const hotelId = body.hotel_id;
     const roomCode = body.room_code;
+    let affectedRows = 0
+    let data2 = ''
     let sql = `
         SELECT
             p.products_id,
@@ -116,39 +139,39 @@ async function SaveProductPlans(body,image) {
             new Date()
         ];
         const [plans] = await pool.query(query, values);
-        let sqlPlans = `
-            SELECT
-                products_plans_id
-            FROM products_plans
-            WHERE hotels_plans_id = ?`
-        const [products_plans] = await pool.query(sqlPlans, [hotel_plans_id]);
-        let queryImage = `
-            INSERT INTO products_plans_img (
-                products_id,
-                products_plans_id,
-                url_img,
-                number,
-                created_at
-            ) VALUES (?, ?, ?, ?, ?)
-        `;
-        const Image2 = image.split(',')
-        let data2 = ''
-        let number = 1
-        for(const i of Image2){
-            const valuesImage = [
-                products_id,
-                products_plans[0].products_plans_id,
-                i,
-                number,
-                new Date()
-            ];
-            number++
-            const [image3] = await pool.query(queryImage, valuesImage);
-            data2 = image3
-        }
+        data2 = plans
+        // let sqlPlans = `
+        //     SELECT
+        //         products_plans_id
+        //     FROM products_plans
+        //     WHERE hotels_plans_id = ?`
+        // const [products_plans] = await pool.query(sqlPlans, [hotel_plans_id]);
+        // let queryImage = `
+        //     INSERT INTO products_plans_img (
+        //         products_id,
+        //         products_plans_id,
+        //         url_img,
+        //         number,
+        //         created_at
+        //     ) VALUES (?, ?, ?, ?, ?)
+        // `;
+        // const Image2 = image.split(',')
+        // let number = 1
+        // for(const i of Image2){
+        //     const valuesImage = [
+        //         products_id,
+        //         products_plans[0].products_plans_id,
+        //         i,
+        //         number,
+        //         new Date()
+        //     ];
+        //     number++
+        //     const [image3] = await pool.query(queryImage, valuesImage);
+        //     data2 = image3
+        // }
         return data2
     }
-    return affectedRows === 0
+    return affectedRows
   } catch (error) {
     console.error('Error:', error);
     res.status(500).send('Internal Server Error');
@@ -158,6 +181,8 @@ async function SaveProductPlans(body,image) {
 async function UpdateProductPlans(body,type,image) {
   try {
     const roomCode = body.room_code;
+    const status = body.status
+    let affectedRows = 0;
     let sql1 = `
         SELECT
             hotel_id
@@ -185,132 +210,158 @@ async function UpdateProductPlans(body,type,image) {
         const products_id = data[0].products_id || 0
         const hotel_plans_id = data[0].hotel_plans_id || 0
         const price = data[0].price || 0
-        const priceTH = price*uob[0].price_thb
+        const priceTH = price * (uob[0].price_thb)
         let sqlPlans = `
             SELECT
                 products_plans_id
             FROM products_plans
             WHERE hotels_plans_id = ?`
         const [products_plans] = await pool.query(sqlPlans, [hotel_plans_id]);
-        const products_plans_id = products_plans[0].products_plans_id || 0
-        let sql2 = `
-            SELECT
-                name
-            FROM hotel_type
-            WHERE id = ?`
-        const [typeName] = await pool.query(sql2, [type]);
-        let sqlUpdate = `
-            UPDATE products_plans
-            SET 
-                day = ?, 
-                name = ?, 
-                original_amount = ?, 
-                initial_price = ?, 
-                updated_at = NOW()
-            WHERE products_plans_id = ?`;
-        const values = [typeName[0].name, typeName[0].name, price, priceTH, products_plans_id];
-        const data2 = await pool.query(sqlUpdate, values);
-        let sql4 = `
-            SELECT
-                products_plans_img_id,
-                url_img
-            FROM products_plans_img
-            WHERE products_plans_id = ?`
-        const [dataImage] = await pool.query(sql4, [products_plans[0].products_plans_id]);
-        const imageDB = []
-        const images = image.split(',')
-        for(const i of dataImage){
-            imageDB.push(i.url_img)
-        }
-        // หาค่าที่อยู่ใน imageDB แต่ไม่อยู่ใน images
-        const DeleteImg = imageDB.filter(url => !images.includes(url));
-        const updateImg = images.filter(url => !imageDB.includes(url));
-        for(const i of DeleteImg){
-            if (i) {
-                // Replace the virtual path /public-images with the actual path /public/images
-                const relativePath = i.replace('/public-images', '/public/images');
-                const existingImagePath = path.join(__dirname, '..', '..', relativePath);
-                // Check if the file exists and delete it
-                if (fs.existsSync(existingImagePath)) {
-                    fs.unlinkSync(existingImagePath); // Delete the file
-                }
-                let sqlDelete = `
-                DELETE 
-                FROM products_plans_img 
-                WHERE url_img = ?
-                `
-                await pool.query(sqlDelete, i);
-            } //filename
-        }
-        let number = 1
-        if(updateImg.length > 0){
-            for(const i of updateImg){
-                let sqlimage = `
-                    INSERT INTO products_plans_img (
-                        products_id,
-                        products_plans_id,
-                        url_img,
-                        number,
-                        created_at
-                    ) VALUES (?, ?, ?, ?, ?)`
-                const values = [products_id, products_plans[0].products_plans_id, i, number, new Date()];
-                number++
-                const data = await pool.query(sqlimage, values);
-                return data
+        if(products_plans.length > 0){
+            const products_plans_id = products_plans[0].products_plans_id || 0
+            // let sql2 = `
+            //     SELECT
+            //         name
+            //     FROM hotel_type
+            //     WHERE id = ?`
+            // const [typeName] = await pool.query(sql2, [type]);
+            if(status == 1){
+                let sqlUpdate = `
+                    UPDATE products_plans
+                    SET 
+                        original_amount = ?, 
+                        initial_price = ?,
+                        updated_at = ?
+                    WHERE products_plans_id = ?`;
+                const values = [ price, priceTH,new Date(), products_plans_id];
+                const data2 = await pool.query(sqlUpdate, values);
+                return data2
+            }else{
+                let sqlUpdate = `
+                    UPDATE products_plans
+                    SET 
+                        original_amount = ?, 
+                        initial_price = ?,
+                        status,
+                        updated_at = NOW()
+                    WHERE products_plans_id = ?`;
+                const values = [ price, priceTH, status, products_plans_id];
+                const data2 = await pool.query(sqlUpdate, values);
+                return data2
             }
+            // let sql4 = `
+            //     SELECT
+            //         products_plans_img_id,
+            //         url_img
+            //     FROM products_plans_img
+            //     WHERE products_plans_id = ?`
+            // const [dataImage] = await pool.query(sql4, [products_plans[0].products_plans_id]);
+            // const imageDB = []
+            // const images = image.split(',')
+            // for(const i of dataImage){
+            //     imageDB.push(i.url_img)
+            // }
+            // หาค่าที่อยู่ใน imageDB แต่ไม่อยู่ใน images
+            // const DeleteImg = imageDB.filter(url => !images.includes(url));
+            // const updateImg = images.filter(url => !imageDB.includes(url));
+            // for(const i of DeleteImg){
+            //     if (i) {
+            //         // Replace the virtual path /public-images with the actual path /public/images
+            //         const relativePath = i.replace('/public-images', '/public/images');
+            //         const existingImagePath = path.join(__dirname, '..', '..', relativePath);
+            //         // Check if the file exists and delete it
+            //         if (fs.existsSync(existingImagePath)) {
+            //             fs.unlinkSync(existingImagePath); // Delete the file
+            //         }
+            //         let sqlDelete = `
+            //         DELETE 
+            //         FROM products_plans_img 
+            //         WHERE url_img = ?
+            //         `
+            //         await pool.query(sqlDelete, i);
+            //     } //filename
+            // }
+            // let number = 1
+            // if(updateImg.length > 0){
+            //     for(const i of updateImg){
+            //         let sqlimage = `
+            //             INSERT INTO products_plans_img (
+            //                 products_id,
+            //                 products_plans_id,
+            //                 url_img,
+            //                 number,
+            //                 created_at
+            //             ) VALUES (?, ?, ?, ?, ?)`
+            //         const values = [products_id, products_plans[0].products_plans_id, i, number, new Date()];
+            //         number++
+            //         const data = await pool.query(sqlimage, values);
+            //         return data
+            //     }
+            // }
+            affectedRows === 2
+            return affectedRows
         }
     }
-    return affectedRows === 0
+    return affectedRows
   } catch (error) {
     console.error('Error:', error);
     res.status(500).send('Internal Server Error');
   }
 }
 
-async function totalInUse(hotel_stock_id, hotel_plans_id,date,inUse) {
-  try {
-    const sql = `
-        SELECT 
-            *
-        FROM hote_order
-        WHERE check_in = ?
-            AND  hotel_plans_id = ?`
-    const [rows] = await pool.query(sql, [date, hotel_plans_id]);
-    let sql2 = `
-        UPDATE hotel_stock
-        SET 
-            in_use = ?, 
-            updated_at = NOW()
-        WHERE hotel_stock_id = ?`;
+// async function totalInUse(hotel_stock_id, hotel_plans_id,date,inUse) {
+//   try {
+//     const sql = `
+//         SELECT 
+//             *
+//         FROM hote_order
+//         WHERE check_in = ?
+//             AND  hotel_plans_id = ?`
+//     const [rows] = await pool.query(sql, [date, hotel_plans_id]);
+//     let sql2 = `
+//         UPDATE hotel_stock
+//         SET 
+//             in_use = ?, 
+//             updated_at = NOW()
+//         WHERE hotel_stock_id = ?`;
     
-    // console.log('rows: ',rows)
-    // console.log('hotel_stock_id: ',hotel_stock_id,'hotel_plans_id',hotel_plans_id,'rows: ',rows.length)
-    let total = 0
-    total = rows.length
-    const values = [total, hotel_stock_id];
-    await pool.query(sql2, values);
-    return total;
-  } catch (error) {
-    console.error('Error calculating totalInUse:', error);
-    return 0;
-  }
-}
+//     // console.log('rows: ',rows)
+//     // console.log('hotel_stock_id: ',hotel_stock_id,'hotel_plans_id',hotel_plans_id,'rows: ',rows.length)
+//     let total = 0
+//     total = rows.length
+//     const values = [total, hotel_stock_id];
+//     await pool.query(sql2, values);
+//     return total;
+//   } catch (error) {
+//     console.error('Error calculating totalInUse:', error);
+//     return 0;
+//   }
+// }
 const hotelsBackofficeController = {
     LoginUser: async (req, res) => {
         try {
-            const { email, password } = req.body;
+            const { username, password } = req.body;
             const sql = `
             SELECT 
+                users_hotel.id,
                 hotel.name,
                 users_hotel.firstname,
                 users_hotel.lastname,
                 users_hotel.email,
                 users_hotel.password,
-                users_hotel.hotel_id
+                users_hotel.hotel_id,
+                users_hotel.type
             FROM users_hotel 
             JOIN hotel ON hotel.id = users_hotel.hotel_id
-            WHERE users_hotel.email = ? `;
-            const [rows1] = await pool.query(sql, email);
+            WHERE users_hotel.username = ? `;
+            const [rows1] = await pool.query(sql, username);
+            const sqlType = `
+            SELECT 
+                name
+            FROM users_hotel_type
+            WHERE id = ? `;
+            const [type] = await pool.query(sqlType, rows1[0].type);
+
             const hashFromPHP = rows1[0]?.password;
             if(!hashFromPHP) {
                 return res.status(401).json({status: false, message: 'An error occurred while logging in.'});
@@ -320,12 +371,12 @@ const hotelsBackofficeController = {
                     if (err) throw err;
                     if (result) {
                         const payload1 = {
-                            email: rows1[0].email,
+                            username: rows1[0].username,
                             password: rows1[0].password,
                         };
                         const secretKey = process.env.SECRETKEY;
                         const token = jwt.sign(payload1, secretKey, { expiresIn: "30d" });
-                        res.status(200).json({status: true, message: 'Password is valid!',hotel_id: rows1[0].hotel_id,name:rows1[0].name,firstname:rows1[0].firstname,lastname:rows1[0].lastname,tokenJWT: token,});
+                        res.status(200).json({status: true, message: 'Password is valid!', user_attraction_id:rows1[0].id, hotel_id:rows1[0].hotel_id, type:type[0].name ,name:rows1[0].name, firstname:rows1[0].firstname, lastname:rows1[0].lastname, tokenJWT: token,});
                     
                     } else {
                         res.status(200).json({status: true, message: 'Invalid password.'});
@@ -420,6 +471,7 @@ const hotelsBackofficeController = {
                     room_type: type.length > 0 ? type[0].name : '-',
                     category: row.category,
                     facilities: row.facilities,
+                    google_map: row.google_map || '-',
                     detail: row.detail,
                     number_beds: row.number_beds,
                     number_guests: row.number_guests,
@@ -445,7 +497,7 @@ const hotelsBackofficeController = {
     },
     GetRoomListRoomCode: async (req, res) => {
         try {
-            const {room_code} = req.params;
+            const {room_code, hotel_id} = req.query;
             let query = `
                 SELECT
                     hp.*,
@@ -458,7 +510,7 @@ const hotelsBackofficeController = {
                     hs.created_at AS stock_created_at
                 FROM hotel_plans hp
                 JOIN hotel_stock hs ON hp.id = hs.hotel_plans_id
-                WHERE hp.room_code = ?
+                WHERE hp.room_code = ? AND hotel_id = ?
                 ORDER BY hs.date ASC
             `;
             let sql = `
@@ -467,12 +519,13 @@ const hotelsBackofficeController = {
                 FROM hotel_type 
                 WHERE id = ?
             `;
-            const [rows] = await pool.query(query, room_code);
-            // console.log('rows: ',rows)
+            const [rows] = await pool.query(query, [room_code, hotel_id]);
+            console.log('rows: ',rows)
             const data = await Promise.all(rows.map(async (row) => {
-                const in_use = await totalInUse(row.hotel_stock_id, row.hotel_plans_id, row.date, row.in_use)
+                // const in_use = await totalInUse(row.hotel_stock_id, row.hotel_plans_id, row.date, row.in_use)
                 // console.log('in_use: ',in_use)
-                available_room = row.stock - in_use
+                // available_room = row.stock - row.in_use
+                
                 const utcDate = new Date(row.date);
                 // บวก 7 ชั่วโมงเป็นเวลาไทย
                 const bangkokOffsetMs = 7 * 60 * 60 * 1000;
@@ -500,8 +553,8 @@ const hotelsBackofficeController = {
                     remaining_rooms: row.remaining_rooms,
                     price: row.price,
                     day_use: day_use,
-                    available_room: available_room,
-                    in_use: in_use,
+                    available_room: (row.stock - row.in_use),
+                    in_use: row.in_use,
                     status: row.stock_status,
                     created_at: row.created_at,
                     updated_at: row.updated_at,
@@ -722,8 +775,7 @@ const hotelsBackofficeController = {
                     status = ?, 
                     updated_at = NOW()
                 WHERE id = ?`
-            
-            if (body.image) {
+            if (body.image != undefined && body.existing_images != undefined) {
                 const ImageDB = body.image.split(',')
                 const existing_images = body.existing_images
                 // หาค่าที่อยู่ใน ImageDB แต่ไม่อยู่ใน existing_images
@@ -735,7 +787,6 @@ const hotelsBackofficeController = {
                     const existingImagePath = path.join(__dirname, '..', '..', relativePath);
                     // Check if the file exists and delete it
                     if (fs.existsSync(existingImagePath)) {
-                        console.log('Deleting file:', existingImagePath);
                       fs.unlinkSync(existingImagePath); // Delete the file
                     }
                 }
@@ -754,11 +805,21 @@ const hotelsBackofficeController = {
                 const type = row[0].id
                 const values = [body.room_code, type, body.detail,body.price,body.number_beds,body.number_guests,body.all_room, ImageUrl, body.status, body.id];
                 const [row2] = await pool.query(sql, values);
-                data = await UpdateProductPlans(body,type,ImageUrl)
+                const pp = await UpdateProductPlans(body,type,ImageUrl)
+                if(pp.affectedRows === 2){
+                    data = row2
+                }else{
+                    data = pp
+                }
             }else{
                 const values = [body.room_code, body.room_type, body.detail,body.price,body.number_beds,body.number_guests,body.all_room, ImageUrl, body.status, body.id];
                 const [row3] = await pool.query(sql, values);
-                data = await UpdateProductPlans(body,body.room_type,ImageUrl)
+                const pp = await UpdateProductPlans(body,body.room_type,ImageUrl)
+                if(pp.affectedRows === 2){
+                    data = row3
+                }else{
+                    data = pp
+                }
 
             }
             if(data.affectedRows === 0){
@@ -951,6 +1012,7 @@ const hotelsBackofficeController = {
                     type: row.type,
                     email: row.email,
                     facilities: row.facilities,
+                    google_maps_url: row.url_google_map,
                     phone_number: row.phone_number,
                     address: row.address,
                     detail: row.detail,
@@ -980,10 +1042,11 @@ const hotelsBackofficeController = {
                     address = ?,
                     detail = ?,
                     facilities = ?,
+                    url_google_map = ?,
                     phone_number = ?,
                     updated_at = NOW()
                 WHERE hotel.id = ?`
-            const values = [body.name, body.opening_hours,body.email, body.address, body.detail, body.facilities, body.phone_number,body.id];
+            const values = [body.name, body.opening_hours,body.email, body.address, body.detail, body.facilities,body.google_maps_url, body.phone_number,body.id];
             const [data] = await pool.query(sql, values);
             if(data.affectedRows === 0){
                 res.status(400).json({ status: false, error: "Update Unsuccessful" });
@@ -1246,6 +1309,8 @@ const hotelsBackofficeController = {
                 for(const item of rows2){
                     totel_price = +item.price + +totel_price
                 }
+                const check_in = row.check_in.toLocaleDateString("th-TH");
+                const check_out = row.check_out.toLocaleDateString("th-TH");
                 return {
                     id : row.id,
                     order_id: row.order_id,
@@ -1258,8 +1323,8 @@ const hotelsBackofficeController = {
                     room_name: row.room_name,
                     email: row.email,
                     phone_number: row.phone_number,
-                    check_in: row.check_in,
-                    check_out: row.check_out,
+                    check_in: check_in,
+                    check_out: check_out,
                     guests: row.guests,
                     adult_price: row.adult_price,
                     child_price: row.child_price,
@@ -1504,99 +1569,99 @@ const hotelsBackofficeController = {
             res.status(500).send('Internal Server Error');
         }
     },
-    Sendmail: async (req, res) => {
+    SendmailCancelReservation: async (req, res) => {
         try {
-            const number_order = req.params.id;
-            console.log('number_order: ',number_order)
-                let sql = `
-                    SELECT
-                        ho.*,
-                        h.name AS hotel_name,
-                        h.email AS hotel_mail
-                    FROM hote_order ho
-                    JOIN hotel h ON ho.hotel_id = h.id
-                    WHERE ho.number_order = ?
-                `;
-            const [rows] = await pool.query(sql, number_order);
-            console.log('rows: ',rows)
-            const productHtml = [];
-            const mail = rows[0].email
-            const hotel_mail = rows[0].hotel_mail
-            console.log('mail: ',mail)
-            console.log('hotel_mail: ',hotel_mail)
+            const body = req.body;
+            let data = ''
+            console.log('body: ',body)
+            let sql = `
+                SELECT
+                    ho.*,
+                    h.name AS hotel_name,
+                    h.email AS hotel_mail
+                FROM hote_order ho
+                JOIN hotel h ON ho.hotel_id = h.id
+                WHERE ho.id = ?
+            `;
             let htmlContent = fs.readFileSync(
-              path.join(__dirname + "/../../formmail/mail-hotel.html"),
-              "utf8"
+                path.join(__dirname + "/../../formmail/mail-hotel.html"),
+                "utf8"
             );
-            for(const item of rows){
-              const status_confirm = item.status_confirm
-              const checkInDate = new Date(item.check_in);
-              const check_in = checkInDate.toISOString().split('T')[0];
-              const checkOutDate = new Date(item.check_out);
-              const check_out = checkOutDate.toISOString().split('T')[0];
-              const createdDate = new Date(item.created_at);
-              const created_at = createdDate.toISOString().split('T')[0];
-              let title = ''
-              if(status_confirm === 1){
-                title = 'การจองสำเร็จ'
-              }else if(status_confirm === 2){
-                title = 'การจองถูกยกเลิก'
-              }else{
-                title = 'ยังไม่ได้ยืนยัน'
-              }
-              productHtml.push(`
-                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
-                  หมายเลขอ้างอิงการจอง : <span style="font-weight: normal;">${number_order}</span>
-                </p>
-                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
-                  ${item.category} name: ${item.hotel_name}
-                </p>
-                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
-                  หมายเลขห้อง ${item.room_code}
-                </p>
-                <p style="font-size: 16px; margin-bottom: 4px">
-                  จองโดย : <span style="font-size: 16px; margin-bottom: 4px">${item.customer_name}</span>
-                </p>
-                <p style="font-size: 16px; margin-bottom: 4px">
-                  วันที่ Check in : <span style="font-size: 16px; margin-bottom: 4px">${check_in}</span>
-                </p>
-                <p style="font-size: 16px; margin-bottom: 4px">
-                  วันที่ Check out : <span style="font-size: 16px; margin-bottom: 4px">${check_out}</span>
-                </p>
-                <p style="font-size: 16px; margin-bottom: 4px">
-                  จองวันที่ : <span style="font-size: 16px; margin-bottom: 4px">${created_at} </span>
-                </p><br>
-                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">สถานะการจอง : ${title}</p>
-                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">ผู้เข้าพักจำนวน : ${item.guests} คน</p>
-              `)
-            }
-            console.log('mail: ',mail)
-            htmlContent = htmlContent.replace("{productHtml}", productHtml);
-              let mailOptions = {
-                from: "JAPAN ALL PASS <system@japanallpass.com>",
-                to: mail,
-                subject: "ยืนยันการจอง",
-                html: htmlContent, // Use HTML content here
-              };
-        
-              transporter.sendMail(mailOptions, async function (error, info) {
-                if (error) {
-                  console.log(error);
-                  return res
-                    .status(500)
-                    .send({ status: "failed", message: error.message });
-                } else {
-                    let sql = `
-                        UPDATE hote_order
-                        SET 
-                            status_mail = ?,
-                            updated_at = NOW()
-                        WHERE number_order = ?`
-                    const values = [1, number_order];
-                    const [data] = await pool.query(sql, values);
-                    res.send({ number_order: number_order });
+            const productHtml = [];
+            const id_oder = []
+            let number_order = ''
+            let mail = ''
+            let hotel_mail = ''
+            for(const id of body['body[]']){
+                id_oder.push(id)
+                const [rows] = await pool.query(sql, id);
+                for(const item of rows){
+                    mail = item.email
+                    hotel_mail = item.hotel_mail
+                    number_order = item.number_order
+                    const status_confirm = item.status_confirm
+                    const checkInDate = new Date(item.check_in);
+                    const check_in = checkInDate.toISOString().split('T')[0];
+                    const checkOutDate = new Date(item.check_out);
+                    const check_out = checkOutDate.toISOString().split('T')[0];
+                    const createdDate = new Date(item.created_at);
+                    const created_at = createdDate.toISOString().split('T')[0];
+                    let title = ''
+                    if(status_confirm === 1){
+                      title = 'การจองสำเร็จ'
+                    }else if(status_confirm === 2){
+                      title = 'การจองถูกยกเลิก'
+                    }else{
+                      title = 'ยังไม่ได้ยืนยัน'
+                    }
+                    productHtml.push(`
+                        <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                          หมายเลขอ้างอิงการจอง : <span style="font-weight: normal;">${number_order}</span>
+                        </p>
+                        <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                          ${item.category} name: ${item.hotel_name}
+                        </p>
+                        <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                          หมายเลขห้อง ${item.room_code}
+                        </p>
+                        <p style="font-size: 16px; margin-bottom: 4px">
+                          จองโดย : <span style="font-size: 16px; margin-bottom: 4px">${item.customer_name}</span>
+                        </p>
+                        <p style="font-size: 16px; margin-bottom: 4px">
+                          วันที่ Check in : <span style="font-size: 16px; margin-bottom: 4px">${check_in}</span>
+                        </p>
+                        <p style="font-size: 16px; margin-bottom: 4px">
+                          วันที่ Check out : <span style="font-size: 16px; margin-bottom: 4px">${check_out}</span>
+                        </p>
+                        <p style="font-size: 16px; margin-bottom: 4px">
+                          จองวันที่ : <span style="font-size: 16px; margin-bottom: 4px">${created_at} </span>
+                        </p><br>
+                        <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">สถานะการจอง : ${title}</p>
+                        <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">ผู้เข้าพักจำนวน : ${item.guests} คน</p>
+                    `)
                 }
-              });
+            }
+            htmlContent = htmlContent.replace("{productHtml}", productHtml);
+            let mailOptions = {
+              from: "JAPAN ALL PASS <system@japanallpass.com>",
+              to: mail,
+              subject: "ยืนยันการจอง",
+              html: htmlContent, // Use HTML content here
+            };
+            let mailOptions2 = {
+              from: "JAPAN ALL PASS <system@japanallpass.com>",
+              to: hotel_mail,
+              subject: "ยืนยันการจอง",
+              html: htmlContent, // Use HTML content here
+            };
+            data = await Sendmail(id_oder[0],mailOptions)
+            data = await Sendmail(id_oder[1],mailOptions2)
+
+            if(data.affectedRows === 0){
+                res.status(400).json({ status: false, error: "Update Unsuccessful" });
+            }else{
+                res.status(200).json({status: true, message: 'Update Successful'});
+            }
             } catch (error) {
               res.status(400).json({ error: error.message });
             }
@@ -1708,6 +1773,131 @@ const hotelsBackofficeController = {
             res.status(500).send('Internal Server Error');
         }
     },
+
+    GetCheckRoomID: async (req, res) => {
+        try {
+            const body = req.query;
+            let sql = `
+                SELECT
+                    *
+                FROM hotel_plans
+                WHERE id = ?`
+                const [data] = await pool.query(sql, body.name);
+            if(data.length === 0){
+                res.status(404).json({status: false, error: "No data found" });
+            }else{
+                res.status(200).json({status: true, message: 'success',totelData: data.length, data: data});
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            res.status(500).send('Internal Server Error');
+        }
+    },
+    GetDateStock: async (req, res) => {
+        try {
+            const id = req.params.id;
+            let sql = `
+                SELECT
+                    *
+                FROM hotel_stock
+                WHERE hotel_plans_id = ?`
+                const [data] = await pool.query(sql, id);
+                console.log(data)
+            if(data.length === 0){
+                res.status(404).json({status: false, error: "No data found" });
+            }else{
+                res.status(200).json({status: true, message: 'success',totelData: data.length, data: data});
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            res.status(500).send('Internal Server Error');
+        }
+    },
+    SendmailHokuto: async (req, res) => {
+        try {
+            const number_order = req.params.id;
+            let sql = `
+                SELECT
+                    *
+                FROM \`order\`
+                WHERE number_order = ?`
+            const [data_order] = await pool.query(sql, number_order);
+            let sql2 = `
+                SELECT
+                    *
+                FROM order_traveler
+                WHERE order_traveler_id = ?`
+            const [data_order_traveler] = await pool.query(sql2, data_order[0].order_id);
+            let mail = []
+            let customerName = `${data_order[0].firstname} ${data_order[0].lastname}`
+            const createdAt = new Date(data_order[0].created_at);
+            const formattedDate = createdAt.toLocaleDateString("th-TH");
+            let productHtml = []
+            for(const traveler of data_order_traveler){
+                if(traveler.hotel_id){
+                    let sql3 = `
+                        SELECT
+                            *
+                        FROM hotel
+                        WHERE hotel_id = ?`
+                    const [data_hotel] = await pool.query(sql3, traveler.hotel_id);
+                    mail.push(data_hotel[0].email)
+                    
+                }
+            }
+            productHtml.push(`
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                  Order Number : <span style="font-weight: normal;">${number_order}</span>
+                </p>
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                  Customer Name : ${customerName}
+                </p>
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+                  Order Date : ${formattedDate}
+                </p>
+                <p style="font-size: 16px; margin-bottom: 4px">
+                  Please take the following steps to check and coordinate to ensure the order is handled efficiently.
+                </p>
+            `)
+            let htmlContent = fs.readFileSync(
+              path.join(__dirname + "/../../formmail/mail_order_hokuto.html"),
+              "utf8"
+            );
+
+            htmlContent = htmlContent.replace("{invoiceNo}", number_order)
+                                    .replace("{productHtml}", productHtml)
+            let responseData = {number_order:number_order}
+            if(mail.length > 0){
+                for(const Email of mail){
+                    let mailOptions = {
+                      from: "JAPAN ALL PASS <system@japanallpass.com>",
+                      to: Email,
+                      subject: "Order notification",
+                      html: htmlContent, // Use HTML content here
+                    };
+                
+                    transporter.sendMail(mailOptions, async function (error, info) {
+                      if (error) {
+                        console.log(error);
+                        responseData = { status: "failed", message: error.message }
+                        // return response
+                        //   .status(500)
+                        //   .send({ status: "failed", message: error.message });
+                      } else {
+                        responseData = { status: true ,number_order: number_order }
+                        // res.send({ status: true ,number_order: number_order });
+                      }
+                    });
+                }
+            }else{
+                // responseData = { status: false , message: 'ไม่พบเมลของเจ้าของร้านค้า' }
+                res.status(400).json({ status: false , message: 'ไม่พบเมลของเจ้าของร้านค้า' });
+            }
+            res.status(200).json(responseData);
+        } catch (error) {
+          res.status(400).json({ error: error.message });
+        }
+      },
 
 };
 

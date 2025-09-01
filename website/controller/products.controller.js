@@ -18,13 +18,15 @@ function createSlug(productName) {
   return slug;
 }
 const convertString = (value) => {
-  console.log(typeof value === "string")
   if (typeof value !== "string") return value;
-  const backofficePath = value.includes("https://backoffice.japanallpass.com") ? "https://backoffice.japanallpass.com" : "https://backofficedev.japanallpass.com";
+  let StrignHtmlValue = value;
+  StrignHtmlValue = StrignHtmlValue.replaceAll("https://api.nooxs.com", "https://api.japanallpass.com");
+  StrignHtmlValue = StrignHtmlValue.replaceAll("https://backoffice.nooxs.com", "https://backoffice.japanallpass.com")
+  const backofficePath = StrignHtmlValue.includes("https://backoffice.japanallpass.com") ? "https://backoffice.japanallpass.com" : "https://backofficedev.japanallpass.com";
   const imageBackOffice = backofficePath === "https://backoffice.japanallpass.com" ? "https://api.japanallpass.com/images2" : "https://apidev.japanallpass.com/images";
-  if (!backofficePath || !value.includes(backofficePath)) return value;
+  if (!backofficePath || !StrignHtmlValue.includes(backofficePath)) return value;
   const regex = new RegExp(backofficePath, "g");
-  const updatedValue = value.replace(regex, imageBackOffice);
+  const updatedValue = StrignHtmlValue.replace(regex, imageBackOffice);
   return updatedValue;
 };
 const getProductScores = async (products_id) => {
@@ -535,13 +537,26 @@ const productController = {
         console.error("Slug is undefined");
         return res.status(400).send("Bad Request: Slug parameter is missing");
       }
-
+      const attractionList =[]
       let slug = req.params.slug;
 
       let [rows] = await pool.query(
         "SELECT * FROM products WHERE product_params = ? AND status = 1 AND status_confirm = 1",
         [slug]
       );
+
+      if(rows[0].source === 'attraction'){
+        const [rows1] = await pool.query(
+          "SELECT location FROM attraction WHERE attraction_id = ?",
+          [rows[0].id_api]
+        );
+
+        if(rows1[0].location){
+          rows[0].location = rows1[0].location;
+        }else{
+          rows[0].location = null;
+        }
+      }
       if (rows.length === 0) {
         return res.status(404).send("Product not found");
       }
@@ -595,8 +610,11 @@ const productController = {
         "SELECT * FROM products_highlightimg WHERE products_id = ?",
         [productId]
       );
+
       const [rows6] = await pool.query(
-        "SELECT products_plans_id, products_id, linktivity_plans_id, nta_plans_id, product_no, day, name, json_data, initial_price, price, flash_sale_price FROM products_plans WHERE products_id = ? AND deleted_at IS NULL ORDER BY products_plans_id  ASC",
+        `SELECT products_plans_id, products_id, linktivity_plans_id, nta_plans_id, product_no, day, name, json_data, 
+        initial_price, price, flash_sale_price,promotion_type,status,usage_limit
+        FROM products_plans WHERE products_id = ? AND deleted_at IS NULL ORDER BY products_plans_id  ASC`,
         [productId]
       );
       const [rows7] = await pool.query(
@@ -615,9 +633,41 @@ const productController = {
         "SELECT * FROM form_product WHERE form_product_id = ?",
         [type_form]
       );
+      // เพิ่ม Status ของ Promotion ที่จะใช้งาน
+        const [rows11] = await pool.query(
+          `SELECT 
+            p.products_id AS products_id,
+            COALESCE(
+                NULLIF(pp.promotion_type, 'none'),  
+                NULLIF(p.promotion_type, 'none'),
+                'none'
+            ) AS final_promotion,
+            CASE
+                WHEN pp.promotion_type != 'none' THEN 'plan'
+                WHEN pp.promotion_type = 'none' AND p.promotion_type != 'none' THEN 'product'
+                ELSE 'none'
+            END AS promotion_source
+          FROM products p
+          LEFT JOIN products_plans pp ON p.products_id = pp.products_id
+          WHERE p.products_id = ?
+          GROUP BY p.products_id`,
+          [productId]
+        );
 
       if (rows6.length > 0) {
         rows[0].price_start = rows6[0].price;
+        for (const item of rows6) {
+          const [row12] = await pool.query(
+            `SELECT * FROM attraction_list WHERE 	products_plans_id = ?`,
+            [item.products_plans_id]
+          );
+          if (row12.length > 0) {
+            attractionList.push(row12);
+          }
+        }
+        rows6.forEach((item, idx) => {
+          item.attraction_list = attractionList[idx] || [];
+        });
       } else {
         rows[0].price_start = null; // Or some default value
       }
@@ -651,7 +701,7 @@ const productController = {
           }
         }
       }
-
+      
       const data = {
         products: rows.map((item)=>(
           {...item, 
@@ -674,6 +724,8 @@ const productController = {
         products_voucher_note: rows8,
         product_cover_img: rows9,
         form: rows10,
+        promotion_source: rows11,
+     
       }
 
       res.json({
@@ -1031,7 +1083,7 @@ const productController = {
   },
   productFlashsale: async (req, res) => {
     const currentDate = new Date();
-
+ 
     const updateQuery =
       "SELECT * FROM products WHERE promotion_start_date IS NOT NULL AND status = 1 AND status_confirm = 1";
     let [rows1] = await pool.query(updateQuery);
@@ -1051,7 +1103,7 @@ const productController = {
         );
         item.product_cover_img_id = result[0].product_cover_img_id;
         item.url_img = result[0].url_img;
-      }
+      }  
     }
     let productInFlashsale = rows1.filter((product) => {
       const startDate = new Date(product.promotion_start_date);
@@ -1068,7 +1120,7 @@ const productController = {
       //เซ็ตเวลาที่เริ่ม และเวลาที่หมด ลงไปรวมกับวัน
       startDate.setHours(startHours, startMinutes, startSeconds);
       endDate.setHours(endHours, endMinutes, endSeconds);
-
+ 
       return currentDate >= startDate && currentDate <= endDate;
     });
 

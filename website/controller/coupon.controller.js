@@ -659,6 +659,7 @@ async function checkGroupProduct(basket_product_type_id, coupon, body) {
       }
     } 
     else {
+
       const productGroup = await checkProduct(
         basket_product_type_id,
         coupon,
@@ -821,6 +822,7 @@ async function checkProduct(basket_product_type_id, coupon, body) {
 
     if (UserProduct.length > 0) {
       // console.log(5.1)
+
       for (const ii of UserProduct) {
         let sql = `
                     SELECT 
@@ -830,6 +832,7 @@ async function checkProduct(basket_product_type_id, coupon, body) {
                     WHERE list_products_id = ?`;
         const [datalist] = await pool.query(sql, [ii.list_products_id]);
         // console.log("datalist: ",datalist)
+        if(datalist.length > 0){
         if (datalist[0].products_plans_id == 0) {
           let sql1 = `
                         SELECT 
@@ -854,6 +857,7 @@ async function checkProduct(basket_product_type_id, coupon, body) {
           }
         } else {
           list_products_id.push(datalist[0].products_plans_id);
+        }
         }
       }
 
@@ -992,6 +996,7 @@ async function checkProduct(basket_product_type_id, coupon, body) {
                     FROM list_products
                     WHERE list_products_id = ?`;
         const [data] = await pool.query(sql, [ii.list_products_id]);
+        if(data.length > 0){
         if (data[0].products_plans_id == 0) {
           let sql = `
                         SELECT 
@@ -1004,6 +1009,7 @@ async function checkProduct(basket_product_type_id, coupon, body) {
           }
         } else {
           No_products_id.push(data[0].products_plans_id);
+        }
         }
       }
 

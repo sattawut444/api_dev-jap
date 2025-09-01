@@ -521,53 +521,95 @@ const basketController = {
       let data = [];
       let daysSet = new Set();
       let isChanged  = false ;
-      // form_product.name as form_name,
+
       let sql = `
       SELECT 
-          basket_product.basket_product_id,
-          basket_product.user_id,
-          basket_product.product_id,
-          products.product_params,
-          products.product_name,
-          products.id_api,
-          products.source ,
-          products.status_vat,
-          products.status_confirm ,
-          products.status ,
-          products.status_combo ,
-          basket_product.from_id,
-          basket_product.date_use,
-          basket_product.time,
-          basket_product.day,
-          basket_product.hotel_check_in,
-          basket_product.hotel_check_out,
-          form_product.form_product_id,
-          form_product.name as form_name,
-          form_product.type1,
-          form_product.type2,
-          form_product.type3,
-          form_product.type4,
-          form_product.type5,
-          form_product.type6,
-          form_product.type7,
-          form_product.type8,
-          basket_product.status_check_can_be_booking,
-          basket_product.package_product_id,
-          basket_product.trip_planner_id,
-          basket_product.created_at,
-          basket_product.updated_at,
-          basket_product.guest_number
+        basket_product.basket_product_id,
+        basket_product.user_id,
+        basket_product.product_id,
+        products.product_params,
+        products.product_name,
+        products.id_api,
+        products.source,
+        products.status_vat,
+        products.status_confirm,
+        products.status,
+        products.status_combo,
+        basket_product.from_id,
+        basket_product.date_use,
+        basket_product.time,
+        basket_product.day,
+        basket_product.hotel_check_in,
+        basket_product.hotel_check_out,
+        form_product.form_product_id,
+        form_product.name AS form_name,
+        form_product.type1,
+        form_product.type2,
+        form_product.type3,
+        form_product.type4,
+        form_product.type5,
+        form_product.type6,
+        form_product.type7,
+        form_product.type8,
+        basket_product.status_check_can_be_booking,
+        basket_product.package_product_id,
+        basket_product.trip_planner_id,
+        basket_product.created_at,
+        basket_product.updated_at,
+        basket_product.guest_number,
+        (
+          SELECT 
+            COALESCE(
+              MAX(CASE WHEN pp.promotion_type = 'buy1get1' THEN 'buy1get1' END),
+              MIN(NULLIF(pp.promotion_type, 'none')),
+              NULLIF(basket_product.promotion_type, 'none'),
+              'none'
+            )
+          FROM basket_product_type pp
+          WHERE pp.basket_product_id = basket_product.basket_product_id
+        ) AS final_promotion,
+        (
+          SELECT 
+            CASE
+              WHEN COUNT(*) > 0 AND SUM(pp.promotion_type != 'none') > 0 THEN 'plan'
+              WHEN basket_product.promotion_type != 'none' THEN 'product'
+              ELSE 'none'
+            END
+          FROM basket_product_type pp
+          WHERE pp.basket_product_id = basket_product.basket_product_id
+        ) AS promotion_source
       FROM basket_product
       LEFT JOIN products ON basket_product.product_id = products.products_id
       LEFT JOIN form_product ON basket_product.from_id = form_product.form_product_id
-      WHERE basket_product.user_id = ?;
-  `;
- 
+      WHERE basket_product.user_id = ?
+      `;
+
+      // const [rows11] = await pool.query(
+      //   `SELECT 
+      //     p.basket_product_id AS basket_product_id,
+      //     COALESCE(
+      //         NULLIF(pp.promotion_type, 'none'),  
+      //         NULLIF(p.promotion_type, 'none'),
+      //         'none'
+      //     ) AS final_promotion,
+      //     CASE
+      //         WHEN pp.promotion_type != 'none' THEN 'plan'
+      //         WHEN pp.promotion_type = 'none' AND p.promotion_type != 'none' THEN 'product'
+      //         ELSE 'none'
+      //     END AS promotion_source
+      //   FROM basket_product p
+      //   LEFT JOIN basket_product_type pp ON p.basket_product_id = pp.	basket_product_id
+      //   WHERE p.basket_product_id = ?
+      //   GROUP BY p.basket_product_id`,
+      //   [item.basket_product_id]
+      // );
       let [row] = await pool.query(sql, [user_id]);
 
       for (const item of row) {
         //In case the product is trip planner
-         if (item.package_product_id) {
+
+
+        if (item.package_product_id) {
           // package_product
           const [package_detail] = await pool.query(`SELECT package_product_id,
            name,package_product_params,final_discount  FROM package_product WHERE package_product_id = ? 
@@ -724,7 +766,7 @@ const basketController = {
               isChanged = true
               continue
             }
-
+      
           data.push({
             basket_product_id: item.basket_product_id,
             user_id: item.user_id,
@@ -750,12 +792,14 @@ const basketController = {
             status_confirm: item.status_confirm,
             status: item.status,
             guest_number: item.guest_number,
+            promotion_source: item.promotion_source,
+            final_promotion: item.final_promotion,
             basket_product_package: row_products_package,
           });
           // res.status(200).json({massage:"success",value:row_products_package })
         } else {
           let sql2 = ``
-          if(item.source ==="customize"){
+          if(item.source ==="customize"|| item.source ==="attraction"){
             sql2 = `
             SELECT 
               basket_product_type.basket_product_type_id,
@@ -779,6 +823,7 @@ const basketController = {
               products_plans.initial_price,
               products_plans.price,
               products_plans.flash_sale_price,
+              products_plans.promotion_type,
               vc_packages.name AS vacay_name
             FROM basket_product_type
 
@@ -812,6 +857,7 @@ const basketController = {
               products_plans.initial_price,
               products_plans.price,
               products_plans.flash_sale_price,
+              products_plans.promotion_type,
               hotel_plans.number_guests,
               vc_packages.name AS vacay_name
             FROM basket_product_type
@@ -848,6 +894,7 @@ const basketController = {
                   products_plans.initial_price,
                   products_plans.price,
                   products_plans.flash_sale_price,
+                  products_plans.promotion_type,
                   sub_type_product_summary.max_age,
                   sub_type_product_summary.min_age,
                   vc_packages.name AS vacay_name
@@ -894,10 +941,15 @@ const basketController = {
                       }
                     }
                   }
-        
+         
         
                   let planData = await Promise.all(
                     row2.map(async (plan) => {
+                      const sqlForAttraction = `SELECT * FROM attraction_list WHERE products_plans_id = ?`;
+                      const [searchForAttraction] = await pool.query(sqlForAttraction,[plan.product_plan_id]);
+                      if(searchForAttraction&&searchForAttraction.length>0){
+                        plan.attraction_list = searchForAttraction;
+                      }
                       const promotionStartDate = moment(plan.promotion_start_date).format(
                         "YYYY-MM-DD"
                       );
@@ -946,7 +998,8 @@ const basketController = {
                           plan.product_price = plan.flash_sale_price;
                           plan.original_price = plan.flash_sale_price;
                         }else if(plan.payment_status === 'deposit'){
-                          plan.product_price = plan.flash_sale_price*0.5;
+                          // plan.product_price = plan.flash_sale_price*0.5;
+                          plan.product_price = 1000;
                           plan.original_price = plan.flash_sale_price;
                         }
 
@@ -956,7 +1009,8 @@ const basketController = {
                             plan.product_price = plan.initial_price;
                             plan.original_price = plan.initial_price;
                           }else if(plan.payment_status === 'deposit'){
-                            plan.product_price = plan.initial_price*0.5;
+                            // plan.product_price = plan.initial_price*0.5;
+                            plan.product_price = 1000;
                             plan.original_price = plan.initial_price;
                           }
                         } else {
@@ -964,7 +1018,8 @@ const basketController = {
                             plan.product_price = plan.price;
                             plan.original_price = plan.price;
                           }else if(plan.payment_status === 'deposit'){
-                            plan.product_price = plan.price*0.5;
+                            // plan.product_price = plan.price*0.5;
+                            plan.product_price = 1000;
                             plan.original_price = plan.price;
                           }
                         }
@@ -986,6 +1041,8 @@ const basketController = {
                         list_package_product_id: plan.list_package_product_id,
                         count: plan.count,
                         payment_status: plan.payment_status,
+                        promotion_type: plan.promotion_type,
+                        basket_attraction_list: plan.attraction_list,
                         price: parseFloat(plan.product_price).toFixed(2),
                         original_price: parseFloat(plan.original_price).toFixed(2),
                         day_use: plan.day_use,
@@ -997,7 +1054,7 @@ const basketController = {
                       };
                     })
                   );
-        
+
                   data.push({
                     basket_product_id: item.basket_product_id,
                     user_id: item.user_id,
@@ -1023,6 +1080,8 @@ const basketController = {
                     status_confirm: item.status_confirm,
                     status: item.status,
                     guest_number: item.guest_number,
+                    promotion_source: item.promotion_source,
+                    final_promotion: item.final_promotion,
                     basket_product_type: planData,
                   });
                 }else{
@@ -1065,6 +1124,11 @@ const basketController = {
   
             let planData = await Promise.all(
               row2.map(async (plan) => {
+                const sqlForAttraction = `SELECT * FROM attraction_list WHERE products_plans_id = ?`;
+                const [searchForAttraction] = await pool.query(sqlForAttraction,[plan.product_plan_id]);
+                if(searchForAttraction&&searchForAttraction.length>0){
+                  plan.attraction_list = searchForAttraction;
+                }
                 const promotionStartDate = moment(plan.promotion_start_date).format(
                   "YYYY-MM-DD"
                 );
@@ -1113,7 +1177,8 @@ const basketController = {
                     plan.product_price = plan.flash_sale_price;
                     plan.original_price = plan.flash_sale_price;
                   }else if(plan.payment_status === 'deposit'){
-                    plan.product_price = plan.flash_sale_price*0.5;
+                    // plan.product_price = plan.flash_sale_price*0.5;
+                    plan.product_price = 1000;
                     plan.original_price = plan.flash_sale_price;
                   }
                 } else {
@@ -1122,17 +1187,24 @@ const basketController = {
                       plan.product_price = plan.initial_price;
                       plan.original_price = plan.initial_price;
                     }else if(plan.payment_status === 'deposit'){
-                      plan.product_price = plan.initial_price*0.5;
+                      // plan.product_price = plan.initial_price*0.5;
+                      plan.product_price = 1000;
                       plan.original_price = plan.initial_price;
                     }
                   } else {
+                    if(item.source === 'attraction'){
+                      plan.product_price = plan.price;
+                      plan.original_price = plan.initial_price;
+                    }else{
                     if(plan.payment_status === 'full'){
                       plan.product_price = plan.price;
                       plan.original_price = plan.price;
                     }else if(plan.payment_status === 'deposit'){
-                      plan.product_price = plan.price*0.5;
+                      // plan.product_price = plan.price*0.5;
+                      plan.product_price = 1000;
                       plan.original_price = plan.price;
                     }
+                  }
                   }
                 }
   
@@ -1151,6 +1223,7 @@ const basketController = {
                   day: plan.day,
                   list_package_product_id: plan.list_package_product_id,
                   count: plan.count,
+                  basket_attraction_list: plan.attraction_list,
                   price: parseFloat(plan.product_price).toFixed(2),
                   original_price: parseFloat(plan.original_price).toFixed(2),
                   day_use: plan.day_use,
@@ -1158,13 +1231,14 @@ const basketController = {
                   form_name: item.form_name,
                   number_guests: plan.number_guests,
                   payment_status: plan.payment_status,
+                  promotion_type: plan.promotion_type,
                   status_vat: item.status_vat,
                   created_at: plan.created_at,
                   updated_at: plan.updated_at,
                 };
               })
             );
-  
+
             data.push({
               basket_product_id: item.basket_product_id,
               user_id: item.user_id,
@@ -1192,6 +1266,8 @@ const basketController = {
               hotel_check_in: item.hotel_check_in,
               hotel_check_out: item.hotel_check_out,
               guest_number: item.guest_number,
+              promotion_source: item.promotion_source,
+              final_promotion: item.final_promotion,
               basket_product_type: planData,
             });
           }else{
@@ -1490,10 +1566,10 @@ const basketController = {
             products.product_params,
             products.product_name,
             products.id_api,
-            products.source ,
+            products.source,
             products.status_vat,
-            products.status_confirm ,
-            products.status ,
+            products.status_confirm,
+            products.status,
             products.status_combo,
             basket_product.from_id,
             basket_product.date_use,
@@ -1501,7 +1577,7 @@ const basketController = {
             basket_product.day,
             basket_product.hotel_check_in,
             basket_product.hotel_check_out,
-            form_product.name as form_name,
+            form_product.name AS form_name,
             form_product.type1,
             form_product.type2,
             form_product.type3,
@@ -1515,7 +1591,28 @@ const basketController = {
             basket_product.trip_planner_id,
             basket_product.created_at,
             basket_product.updated_at,
-            basket_product.guest_number
+            basket_product.guest_number,
+            (
+                SELECT 
+                    COALESCE(
+                        MAX(CASE WHEN pp.promotion_type = 'buy1get1' THEN 'buy1get1' END),
+                        MIN(NULLIF(pp.promotion_type, 'none')),
+                        NULLIF(basket_product.promotion_type, 'none'),
+                        'none'
+                    )
+                FROM basket_product_type pp
+                WHERE pp.basket_product_id = basket_product.basket_product_id
+            ) AS final_promotion,
+            (
+                SELECT 
+                    CASE
+                        WHEN COUNT(*) > 0 AND SUM(pp.promotion_type != 'none') > 0 THEN 'plan'
+                        WHEN basket_product.promotion_type != 'none' THEN 'product'
+                        ELSE 'none'
+                    END
+                FROM basket_product_type pp
+                WHERE pp.basket_product_id = basket_product.basket_product_id
+            ) AS promotion_source
         FROM basket_product
         LEFT JOIN products ON basket_product.product_id = products.products_id 
         LEFT JOIN form_product ON basket_product.from_id = form_product.form_product_id
@@ -1713,6 +1810,8 @@ const basketController = {
             status_vat: row3[0].status_vat,
             status_confirm: row3[0].status_confirm,
             status: row3[0].status,
+            final_promotion: row3[0].final_promotion,
+            promotion_source: row3[0].promotion_source,
             basket_product_package: row_products_package,
           });
 
@@ -1724,10 +1823,11 @@ const basketController = {
           if(searchForCombolist&& searchForCombolist.length > 0) {
             
               const sqlForCombo = `SELECT products_id,status_confirm,status FROM products WHERE products_id = ? `
-    
+              
               const [searchForCombo] = await pool.query(sqlForCombo,[searchForCombolist[0].list_products_id])
               if(searchForCombo&&searchForCombo.length>0){
                 if(searchForCombo[0].status === 1 && searchForCombo[0].status_confirm === 1){
+        
                   if(row3[0].source ==="customize"){
                     sql3 = `
                     SELECT 
@@ -1888,7 +1988,8 @@ const basketController = {
                           plan.product_price = plan.flash_sale_price;
                           plan.original_price = plan.flash_sale_price;
                         }else if(plan.payment_status === 'deposit'){
-                          plan.product_price = plan.flash_sale_price*0.5;
+                          // plan.product_price = plan.flash_sale_price*0.5;
+                          plan.product_price = 1000;
                           plan.original_price = plan.flash_sale_price;
                         }
                       } else {
@@ -1897,16 +1998,23 @@ const basketController = {
                             plan.product_price = plan.initial_price;
                             plan.original_price = plan.initial_price;
                           }else if(plan.payment_status === 'deposit'){
-                            plan.product_price = plan.initial_price*0.5;
+                            // plan.product_price = plan.initial_price*0.5;
+                            plan.product_price = 1000;
                             plan.original_price = plan.initial_price;
                           }
                         } else {
+                          if(item.source === 'attraction'){
+                            plan.product_price = plan.price;
+                            plan.original_price = plan.initial_price;
+                          }else{
                           if(plan.payment_status === 'full'){
                             plan.product_price = plan.price;
                             plan.original_price = plan.price;
                           }else if(plan.payment_status === 'deposit'){
-                            plan.product_price = plan.price*0.5;
-                            plan.original_price = plan.price;
+                            // plan.product_price = plan.price*0.5;  
+                            plan.product_price = 1000;
+                              plan.original_price = plan.price;
+                            }
                           }
                         }
                       }
@@ -1934,6 +2042,7 @@ const basketController = {
                         from_id: plan.from_id,
                         form_name: plan.form_name,
                         payment_status: plan.payment_status,
+                        promotion_type: plan.promotion_type,
                         status_vat: plan.status_vat,
                         created_at: plan.created_at,
                         updated_at: plan.updated_at,
@@ -1987,6 +2096,8 @@ const basketController = {
                     hotel_check_in: row3[0].hotel_check_in,
                     hotel_check_out: row3[0].hotel_check_out,
                     guest_number: row3[0].guest_number,
+                    final_promotion: row3[0].final_promotion,
+                    promotion_source: row3[0].promotion_source,
                     basket_product_type: dataItem,
                   });
       
@@ -2005,7 +2116,7 @@ const basketController = {
     
           } else{
             if(row3[0].status === 1 && row3[0].status_confirm === 1){ 
-              if(row3[0].source ==="customize"){
+              if(row3[0].source ==="customize" || row3[0].source ==="attraction"){
                 sql3 = `
                 SELECT 
                   basket_product_type.basket_product_type_id,
@@ -2029,6 +2140,7 @@ const basketController = {
                   products_plans.initial_price,
                   products_plans.price,
                   products_plans.flash_sale_price,
+                  products_plans.promotion_type,
                   vc_packages.name AS vacay_name
                 FROM basket_product_type
                 INNER JOIN products_plans ON basket_product_type.product_plan_id = products_plans.products_plans_id
@@ -2052,6 +2164,7 @@ const basketController = {
                   basket_product_type.created_at,
                   basket_product_type.updated_at,
                   basket_product_type.payment_status,
+                  products_plans.promotion_type,
                   products.promotion_start_date,
                   products.promotion_end_date,
                   products.promotion_start_time,
@@ -2087,6 +2200,7 @@ const basketController = {
                   basket_product_type.created_at,
                   basket_product_type.updated_at,
                   basket_product_type.payment_status,
+                  products_plans.promotion_type,
                   products.promotion_start_date,
                   products.promotion_end_date,
                   products.promotion_start_time,
@@ -2109,6 +2223,11 @@ const basketController = {
               const [row4] = await pool.query(sql3, [row3[0].basket_product_id]);
               let dataItem = await Promise.all(
                 row4.map(async (plan) => {
+                  const sqlForAttraction = `SELECT * FROM attraction_list WHERE products_plans_id = ?`;
+                  const [searchForAttraction] = await pool.query(sqlForAttraction,[plan.product_plan_id]);
+                  if(searchForAttraction&&searchForAttraction.length>0){
+                    plan.attraction_list = searchForAttraction;
+                  }
                   const promotionStartDate = moment(plan.promotion_start_date).format(
                     "YYYY-MM-DD"
                   );
@@ -2156,8 +2275,9 @@ const basketController = {
                     if(plan.payment_status === 'full'){
                       plan.product_price = plan.flash_sale_price;
                       plan.original_price = plan.flash_sale_price;
-                    }else if(plan.payment_status === 'deposit'){
-                      plan.product_price = plan.flash_sale_price*0.5;
+                    }else if(plan.payment_status === 'deposit'){  
+                      // plan.product_price = plan.flash_sale_price*0.5;
+                      plan.product_price = 1000;
                       plan.original_price = plan.flash_sale_price;
                     }
                   } else {
@@ -2166,23 +2286,30 @@ const basketController = {
                         plan.product_price = plan.initial_price;
                         plan.original_price = plan.initial_price;
                       }else if(plan.payment_status === 'deposit'){
-                        plan.product_price = plan.initial_price*0.5;
+                        // plan.product_price = plan.initial_price*0.5;
+                        plan.product_price = 1000;
                         plan.original_price = plan.initial_price;
                       }
                     } else {
+                      if(row3[0].source === 'attraction'){
+                        plan.product_price = plan.price;
+                        plan.original_price = plan.initial_price;
+                      }else{
                       if(plan.payment_status === 'full'){
                         plan.product_price = plan.price;
                         plan.original_price = plan.price;
                       }else if(plan.payment_status === 'deposit'){
-                        plan.product_price = plan.price*0.5;
-                        plan.original_price = plan.price;
+                        // plan.product_price = plan.price*0.5;
+                        plan.product_price =1000;
+                          plan.original_price = plan.price;
+                        }
                       }
                     }
                   }
     
                   // daysSet.add(plan.day);
-    
-        
+     
+         
                   return {
                     basket_product_type_id: plan.basket_product_type_id,
                     type_product_id: plan.type_product_id,
@@ -2196,11 +2323,13 @@ const basketController = {
                     original_price: parseFloat(plan.original_price).toFixed(2),
                     product_id: plan.product_id,
                     user_id: plan.user_id,
+                    basket_attraction_list: plan.attraction_list,
                     // day_use: plan.day_use,
                     // time_use: plan.time_use,
                     from_id: plan.from_id,
                     form_name: plan.form_name,
                     payment_status: plan.payment_status,
+                    promotion_type: plan.promotion_type,
                     status_vat: plan.status_vat,
                     number_guests: plan.number_guests,
                     created_at: plan.created_at,
@@ -2229,7 +2358,7 @@ const basketController = {
                     body.url_img = null
                   }
                 }
-    
+  
               }
               data.push({
                 basket_product_id: item.basket_product_id,
@@ -2257,7 +2386,9 @@ const basketController = {
                 hotel_check_in: row3[0].hotel_check_in,
                 hotel_check_out: row3[0].hotel_check_out,
                 guest_number: row3[0].guest_number,
-                basket_product_type: dataItem,
+                final_promotion: row3[0].final_promotion,
+                promotion_source: row3[0].promotion_source,
+                  basket_product_type: dataItem,
               });
    
             }else {
@@ -2303,7 +2434,7 @@ const basketController = {
             UPDATE basket_product
             SET guest_number = ?
             WHERE basket_product_id = ?`;
-      console.log(body, "body");
+ 
       if(body[0].guest_number){
         const [data] = await pool.query(sqlForGuestNumber, [
           body[0].guest_number,
@@ -2384,14 +2515,13 @@ const basketController = {
       const body = req.body;
       const date = body.date ? new Date(body.date) : null;
       const formattedDate = date ? date.toISOString().split("T")[0] : null; // Format to YYYY-MM-DD if date exists
-      console.log(body, "body");
       const formattedCheckInDate = body.hotel_check_in
         ? moment(body.hotel_check_in).format("YYYY-MM-DD")
         : null;
       const formattedCheckOutDate = body.hotel_check_out
         ? moment(body.hotel_check_out).format("YYYY-MM-DD")
         : null;
- 
+      const status_payment = body.payment_status || 'full';
       // Validation for required fields
       if (
         !body.user_id ||
@@ -2403,7 +2533,7 @@ const basketController = {
           error: "Invalid data: Missing user_id, product_id, or product_type",
         });
       } 
-
+ 
       // Check basket product limit for the user
       const [existingBasket] = await pool.query(
         `SELECT COUNT(*) AS basketCount FROM basket_product WHERE user_id = ?`,
@@ -2418,8 +2548,9 @@ const basketController = {
       // let checkProductQuery = `SELECT basket_product_id, from_id FROM basket_product WHERE user_id = ? AND day = ?`;
       // let params = [body.user_id, body.day];
 
-      let checkProductQuery = `SELECT basket_product_id, from_id FROM basket_product WHERE user_id = ? AND product_id = ? AND day = ?`;
-      let params = [body.user_id, body.product_id, body.day];
+      let checkProductQuery = `SELECT basket_product_id,product_id, from_id,day FROM basket_product WHERE user_id = ? AND product_id = ? AND day = ? AND payment_status = ?`;
+     
+      let params = [body.user_id, body.product_id, body.day, status_payment];
 
       // Adding conditions for date and time if they are provided
       if (formattedDate) {
@@ -2433,7 +2564,7 @@ const basketController = {
         params.push(formattedCheckInDate);
       } else {
         checkProductQuery += ` AND hotel_check_in IS NULL`;
-      }
+      } 
       if (formattedCheckOutDate) {
         checkProductQuery += ` AND hotel_check_out = ?`;
         params.push(formattedCheckOutDate);
@@ -2446,34 +2577,69 @@ const basketController = {
       } else {
         checkProductQuery += ` AND time IS NULL`;
       }
-
+ 
       // Execute the query
       const [existingProduct] = await pool.query(checkProductQuery, params);
+      const [rowCheckProductSource] = await pool.query(
+        `SELECT source FROM products WHERE products_id = ? AND source = 'hotel_hokuto'`,
+        [body.product_id]
+      );
+      if(rowCheckProductSource && rowCheckProductSource.length > 0){
 
+        if(rowCheckProductSource[0].source === 'hotel_hokuto'){
+          const [rowCheckHotelRoom] = await pool.query(
+            `SELECT basket_product_id FROM basket_product WHERE user_id = ? AND day = ? AND product_id = ?`,
+            [body.user_id, body.day, body.product_id]
+          ); 
+          if(rowCheckHotelRoom.length > 0){
+            return res.status(404).json({ error: "Stock not enough" ,status:"DuplicateRoom" });
+          } 
+         
+        }
+      }
       if (existingProduct.length > 0) {
         const basketProductId = existingProduct[0].basket_product_id;
-
+   
         for (const item of body.product_type) {
-          const { product_plan_id, type_product_id, count, payment_status } = item;
-
+          const { product_plan_id, type_product_id, count, payment_status, promotion_type } = item;
+          const [rows_Hotel_id] = await pool.query(
+            `SELECT pp.hotels_plans_id,p.source FROM products_plans pp
+            JOIN products p ON pp.products_id = p.products_id
+            WHERE products_plans_id = ? AND p.source = 'hotel_hokuto' `,
+            [product_plan_id]
+          ); 
+          let rowCheckStock = []
+          if(rows_Hotel_id && rows_Hotel_id.length > 0 && rows_Hotel_id[0].source === 'hotel_hokuto'){
+          const [rowCheckStockInif] = await pool.query(
+            `SELECT MAX(stock) as max_stock FROM hotel_stock WHERE stock > 0 AND hotel_plans_id  = ? AND date >= ? AND date <= ?`,
+            [rows_Hotel_id[0].hotels_plans_id, formattedCheckInDate, formattedCheckOutDate]
+          );
+        
+          rowCheckStock = rowCheckStockInif
+          }
 
           const [productType] = await pool.query(
             `SELECT count FROM basket_product_type WHERE basket_product_id = ? AND product_plan_id = ?`,
             [basketProductId, product_plan_id]
           );
-
           if (productType.length > 0) {
+            if(rows_Hotel_id && rows_Hotel_id.length > 0 && rows_Hotel_id[0].source === 'hotel_hokuto'){
+                if(rowCheckStock.length > 0 && productType[0].count >= rowCheckStock[0].max_stock ){
+                  return res.status(404).json({ error: "Stock not enough" ,status:" " });
+              }
+            }
             const newCount = productType[0].count + count;
 
             await pool.query(
-              `UPDATE basket_product_type SET count = ?, payment_status = ?, updated_at = NOW() WHERE basket_product_id = ? AND product_plan_id = ?`,
-              [newCount, payment_status || 'full', basketProductId, product_plan_id]
-            );
+              `UPDATE basket_product_type SET count = ?, payment_status = ? , promotion_type = ? , updated_at = NOW() WHERE basket_product_id = ? AND product_plan_id = ?`,
+              [newCount, payment_status || 'full', promotion_type || 'none', basketProductId, product_plan_id]
+            );  
+
           } else {
             await pool.query(
-              `INSERT INTO basket_product_type (basket_product_id, type_product_id, product_plan_id, count, payment_status, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
-              [basketProductId, type_product_id, product_plan_id, count, payment_status || 'full' ]
+              `INSERT INTO basket_product_type (basket_product_id, type_product_id, product_plan_id, count, payment_status, promotion_type, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+              [basketProductId, type_product_id, product_plan_id, count, payment_status || 'full', promotion_type || 'none' ]
             );
           }
         }
@@ -2497,9 +2663,9 @@ const basketController = {
             time, 
             hotel_check_in, 
             hotel_check_out, 
-            guest_number
-
-          ) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?, ?, ?, ?) 
+            guest_number,
+            promotion_type
+          ) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?, ?, ?, ?, ?) 
         `;
         const [newBasket] = await pool.query(insertBasketQuery, [
           body.user_id,
@@ -2514,21 +2680,53 @@ const basketController = {
           body.hotel_check_in,
           body.hotel_check_out,
           body.guest_number,
-
+          body.promotion_source || 'none'
         ]);
- 
+  
         for (const item of body.product_type) {
-          await pool.query(
-            `INSERT INTO basket_product_type (basket_product_id, type_product_id, product_plan_id, count, payment_status, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
+          const [databasket_product_type ] =   await pool.query(
+            `INSERT INTO basket_product_type (basket_product_id, type_product_id, product_plan_id, count, payment_status, promotion_type, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())`,
             [
               newBasket.insertId,
               item.type_product_id,
               item.product_plan_id,
               item.count,
-              item.payment_status || 'full'
+              item.payment_status || 'full',
+              item.promotion_type || 'none'
             ]
-          );
+          ); 
+          if(item.attraction_list && item.attraction_list.length > 0){
+            for(const itemAttraction of item.attraction_list){
+        const [data_attraction_list] = await pool.query(
+                `INSERT INTO basket_attraction_list (
+                  basket_product_type_id,
+                  attraction_id,
+                  attraction_list_id,
+                  basket_attraction_list_name,
+                  basket_attraction_list_img,
+                  basket_attraction_list_price,
+                  basket_attraction_list_quantity,
+                  basket_attraction_list_detail,
+                  user_attraction_id,
+                  created_at,
+                  updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+                [
+                  databasket_product_type.insertId,    
+                  itemAttraction.attraction_id,
+                  itemAttraction.attraction_list_id,
+                  itemAttraction.attraction_list_name,
+                  itemAttraction.attraction_list_img,
+                  itemAttraction.attraction_list_price,
+                  itemAttraction.attraction_list_quantity,
+                  itemAttraction.attraction_list_detail,
+                  itemAttraction.user_attraction_id,
+                ]
+              );
+            }
+
+          }
         }
 
         return res.status(200).json({
@@ -2553,7 +2751,7 @@ const basketController = {
       ) {
         return res.status(400).json({
           error: "Invalid data: Missing user_id, package_product_id", status: true,
-        });
+        }); 
       }
       // Check basket product limit for the user
       const [existingBasket] = await pool.query(
@@ -3973,7 +4171,7 @@ const basketController = {
         amphur_id: basket_order[0].amphur_id,
         district_id: basket_order[0].district_id,
         postal_code: basket_order[0].postal_code,
-
+        Installment_payment: 0 ,
         channel_code: channel_code,
         sum_price: sum_price,
         coupon_id: coupon_id,
@@ -4023,12 +4221,27 @@ const basketController = {
                     genders.*,
                     products_plans.*,
                     basket_product_type.*,
-                    basket_product.*,
+                    basket_product.basket_product_id,
+                    basket_product.user_id,
+                    basket_product.product_id,
+                    basket_product.from_id,
+                    basket_product.status_check_can_be_booking,
+                    basket_product.package_product_id,
+                    basket_product.trip_planner_id,
+                    basket_product.day,
+                    basket_product.date_use,
+                    basket_product.time,
+                    basket_product.time_start_flight,
+                    basket_product.time_end_flight,
+                    basket_product.outbound_flight,
+                    basket_product.hotel_check_in,
+                    basket_product.hotel_check_out,
+                    basket_product.guest_number,
                     type_product.name AS type,
                     form_product.*,
                     basket_order_traveler.day_use AS day_use,
                     basket_order_traveler.time_use AS time_use,
-                    products.id_api as hotel_id,
+                    products.id_api as id_api,
                     products_plans.hotels_plans_id as hotel_plans_id,
                     products.promotion_start_date,
                     products.promotion_start_time,
@@ -4036,7 +4249,27 @@ const basketController = {
                     products.promotion_end_time,
                     products.source,
                     sub_type_product.sub_type_product_id,
-                    sub_type_product.name AS type_en
+                    sub_type_product.name AS type_en,
+                    (SELECT 
+                    COALESCE(
+                      MAX(CASE WHEN pp.promotion_type = 'buy1get1' THEN 'buy1get1' END),
+                      MIN(NULLIF(pp.promotion_type, 'none')),
+                      NULLIF(basket_product.promotion_type, 'none'),
+                      'none'
+                    )
+                    FROM basket_product_type pp
+                    WHERE pp.basket_product_id = basket_product.basket_product_id
+                      ) AS final_promotion,
+                      (
+                        SELECT 
+                          CASE
+                            WHEN COUNT(*) > 0 AND SUM(CASE WHEN pp.promotion_type != 'none' THEN 1 ELSE 0 END) > 0 THEN 'plan'
+                            WHEN basket_product.promotion_type != 'none' THEN 'product'
+                            ELSE 'none'
+                          END
+                        FROM basket_product_type pp
+                        WHERE pp.basket_product_id = basket_product.basket_product_id
+                      ) AS promotion_source
                 FROM basket_order_traveler
                     LEFT JOIN users_applications_travelers 
                         ON basket_order_traveler.traveler_id = users_applications_travelers.traveler_id
@@ -4149,7 +4382,7 @@ const basketController = {
                     products.promotion_end_date,
                     products.promotion_end_time,
                     products.source,
-                    products.id_api as hotel_id,
+                    products.id_api as id_api,
                     products_plans.hotels_plans_id as hotel_plans_id,
                     sub_type_product.sub_type_product_id,
                     sub_type_product.name AS type_en
@@ -4206,14 +4439,29 @@ const basketController = {
         return {
           ...traveler,
           flash_sale_price: flashSalePrice, // Update flash sale price based on promotion period
-          product_price: price,
+          // ใช้ moment ในการคำนวณจำนวนคืนระหว่าง check-in และ check-out
+          product_price: traveler.source === "hotel_hokuto"
+            ? price * (
+                (() => {
+                  const moment = require("moment");
+                  const checkIn = traveler.hotel_check_in ? moment(traveler.hotel_check_in, "YYYY-MM-DD") : null;
+                  const checkOut = traveler.hotel_check_out ? moment(traveler.hotel_check_out, "YYYY-MM-DD") : null;
+                  if (checkIn && checkOut && checkOut.isAfter(checkIn)) {
+                    let nights = checkOut.diff(checkIn, "days");
+                    // ถ้าจำนวนคืน < 1 ให้เป็น 1 คืน
+                    if (nights < 1) nights = 1;
+                    return nights;
+                  }
+                  return 1;
+                })()
+              )
+            : price,
         };
       });
-
+//  น่าจะมาแก้ตรงนี้ครับ 
       order.price = adjustedTravelers
         .map((e) => parseFloat(e.product_price))
         .reduce((a, b) => a + b, 0);
-
       const order_traveler = await Promise.all(adjustedTravelers.map(async (traveler) => {
         let result = {};
         // Type1 ระบุ เพศ-ชื่อ-นามสกุล (ภาษาอังกฤษ ตามหน้า passport)
@@ -4273,8 +4521,28 @@ const basketController = {
         } else {
           result.price = traveler.product_price;
         }
+        if(traveler.source === 'attraction'){
+        // ดึงข้อมูล basket_attraction_list สำหรับ traveler นี้
+        // โดยใช้ basket_product_type_id ที่เกี่ยวข้อง
+        if (traveler.basket_product_type_id) {
+          const [attractionList] = await pool.query(
+            `SELECT 
+                basket_attraction_list.* 
+             FROM basket_attraction_list 
+             WHERE basket_product_type_id = ?`,
+            [traveler.basket_product_type_id]
+          );
+          result.basket_attraction_list = attractionList;
+        } else {
+          result.basket_attraction_list = [];
+        }
+        }
+        result.promotion_type = traveler.promotion_source === 'plan'&& traveler.final_promotion === "buy1get1" &&
+        traveler.promotion_type === "buy1get1" ? "buy1get1"  :  traveler.promotion_source === "product" && traveler.final_promotion === "buy1get1"
+         ? "buy1get1" : "none";
         result.Installment_payment = traveler.payment_status === 'deposit' ? 1 : 0;
-        result.hotel_id = traveler.hotel_id;
+        result.hotel_id = traveler.source === 'hotel_hokuto' ? traveler.id_api : null;
+        result.attraction_id = traveler.source === 'attraction' ? traveler.id_api : null;
         result.hotel_plans_id = traveler.hotel_plans_id;
         result.check_In = traveler.hotel_check_in;
         result.check_out = traveler.hotel_check_out;
@@ -4293,7 +4561,7 @@ const basketController = {
 
         return result;
       }));
-   
+      order.Installment_payment = order_traveler.some(e => e.Installment_payment === 1) ? 1 : 0;
       // order_id, products_id, products_plans_id, trip_planner_id, adult_count, child_count, status_download
       let [basket_product_for_order_product] = await pool.query(
         `
@@ -4304,7 +4572,6 @@ const basketController = {
                 `,
         [user_id]
       );
-
 
       // Check filter to get only the products that got selected from cart
       const uniqueBasketProductId = [
@@ -4422,7 +4689,7 @@ const basketController = {
       basket_product_for_order_product = basket_product_for_order_product.filter((e) => (
         e.name_and_count[0].adult_count > 0 || e.name_and_count[1].child_count > 0
       ));
-
+ 
       const order_product = basket_product_for_order_product.map((item) => {
         return {
           basket_product_id: item.basket_product_id,
@@ -4482,10 +4749,11 @@ const basketController = {
                   coupons_id,
                   coupons_price,
                   coupons_price_vat,
+                  Installment_payment,
                   created_at,
                   updated_at
                   ) VALUES
-                  (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
+                  (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
                   `,
           [
             user_id,
@@ -4509,6 +4777,7 @@ const basketController = {
             order.coupon_id,
             coupons_price,
             coupons_price_vat,
+            order.Installment_payment,
           ]
         );
       }
@@ -4540,10 +4809,15 @@ const basketController = {
                   coupons_id,
                   coupons_price,
                   coupons_price_vat,
+                  Installment_payment,
                   created_at,
                   updated_at
                   ) VALUES
-                  (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
+                  (?, ?, ?, ?, ?,
+                   ?, ?, ?, ?, ?, 
+                   ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, 
+                    ?, ?, now(), now())
                   `,
             [
               user_id,
@@ -4567,6 +4841,7 @@ const basketController = {
               order.coupon_id,
               coupons_price,
               coupons_price_vat,
+              order.Installment_payment,
             ]
           );
         } else {
@@ -4596,10 +4871,11 @@ const basketController = {
                 coupons_id,
                 coupons_price,
                 coupons_price_vat,
+                Installment_payment,
                 created_at,
                 updated_at
                 ) VALUES
-                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())
                 `,
             [
               user_id,
@@ -4624,6 +4900,7 @@ const basketController = {
               order.coupon_id,
               coupons_price,
               coupons_price_vat,
+              order.Installment_payment,
             ]
           );
         }
@@ -4778,7 +5055,7 @@ const basketController = {
                   ]
                 );
               } else {
-                await pool.query(
+              const [result_order_traveler] = await pool.query(
                   `
                             INSERT INTO order_traveler (
                                 order_id,
@@ -4786,40 +5063,55 @@ const basketController = {
                                 order_package_product_id,
                                 order_product_id,
                                 products_id,
+
                                 products_plans_id,
                                 sub_type_product_id,
                                 type,
                                 type_en,
                                 prefix,
+
                                 firstname,
                                 lastname,
                                 gender,
                                 birthday,
                                 day_use,
+
                                 time_use,
                                 day_departure,
                                 passport,
                                 address,
                                 district_id,
+
                                 amphur_id,
                                 province_id,
                                 country_id,
                                 postal_code,
                                 price,
+
                                 time_start_flight,
                                 time_end_flight,
                                 outbound_flight,
                                 check_in,
                                 check_out,
+
                                 number_guests,
                                 hotel_id,
                                 hotel_plans_id,
                                 Installment_payment,
+                                promotion_type,
+
+                                attraction_id,
                                 created_at,
                                 updated_at
                             ) VALUES 
-                              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                              ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                              (?, ?, ?, ?, ?,
+                               ?, ?, ?, ?, ?,
+                                ?, ?, ?, ?, ?, 
+                                ?, ?, ?, ?, ?,
+                                 ?, ?, ?, ?, ?,
+                                  ?, ?, ?, ?, ?, 
+                                  ?, ?, ?, ?, ?,
+                                   ?, NOW(), NOW())
                             `,
                   [
                     save_order.insertId,
@@ -4856,8 +5148,34 @@ const basketController = {
                     item2.hotel_id,
                     item2.hotel_plans_id,
                     item2.Installment_payment,
+                    item2.promotion_type,
+                    item2.attraction_id,
                   ]
                 );
+                if (item2.basket_attraction_list && item2.basket_attraction_list.length > 0) {
+                  for (const item3 of item2.basket_attraction_list) {
+                    await pool.query(
+                      `INSERT INTO order_attraction_list (
+                        order_id,
+                        order_traveler_id,
+                        attraction_id,
+                        attraction_list_id,
+                        user_attraction_id,
+                        status ,
+                        created_at,
+                        updated_at
+                      ) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+                      [
+                        save_order.insertId,
+                        result_order_traveler.insertId,
+                        item3.attraction_id,
+                        item3.attraction_list_id,
+                        item3.user_attraction_id || null,
+                        1
+                      ]
+                    );
+                  }
+                }
               }
             }
           }

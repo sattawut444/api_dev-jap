@@ -183,5 +183,6 @@ router.get("/get_trip_user_itinerary_by_id/:id", tripplannerController.getTripUs
 router.post("/best-local-products", n8nController.Bestlocalproducts);
 router.post("/get_price_product", n8nController.GetPriceProduct);
 router.get("/get_list_data_product", n8nController.GetListDataProduct);
+router.get("/get_tourism_trip", n8nController.GetTourismTrip);
 
 module.exports = router;

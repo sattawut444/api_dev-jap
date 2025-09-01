@@ -11,6 +11,8 @@ const n8nController = {
       const allLocalData = [];
       const product_list = [];
       const fullrecommended_passall = [];
+      const product_lists = [];
+
       let day = 0;
       // วนลูปผ่านแต่ละวัน
       for (let dayIndex = 0; dayIndex < local.length; dayIndex++) {
@@ -91,7 +93,8 @@ const n8nController = {
                 ...point,
                 url_img: (() => {
                   if(local_data[0].image_path == null){
-                    return "https://api.japanallpass.com/images2/images/image_gallery/default-image.webp"
+
+                    return "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg"
                   }else{
                     let imgPath = local_data[0].image_path;
                     // If image_path is a JSON array string, parse and use the first element
@@ -122,7 +125,15 @@ const n8nController = {
                   ? await Promise.all(product_data.map(product => getProduct(product.list_products_id)))
                   : [24],
                 recommended_pass: product_data.length > 0
-                  ? product_data.map(product => product.list_travel_products_id).join(' , ')
+                  ? product_data
+                      .filter(product => product.list_travel_products_id != null)
+                      .map(product => {
+                        if (!product_lists.includes(product.list_travel_products_id)) {
+                          product_lists.push(product.list_travel_products_id);
+                        }
+                        return product.list_travel_products_id;
+                      })
+                      .join(' , ')
                   : "",
               };
 
@@ -153,7 +164,7 @@ const n8nController = {
               // เพิ่มจุดที่ไม่มีข้อมูลสินค้า
               dayLocalData.points.push({
                 ...point,
-                url_img: "https://api.japanallpass.com/images//images/image_gallery/default-image.webp",
+                url_img: "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg",
                 recommended_pass : null,
                 recommended_train_ticket : "24"
               });
@@ -202,6 +213,7 @@ const n8nController = {
       res.json({
         local_data: allLocalData,
         product_list: finalProductList,
+        product_lists: product_lists,
         fullrecommended_passall: fullrecommended_passall,
         day: day
       });
@@ -280,5 +292,33 @@ const n8nController = {
       console.error("Error getting list data product:", error);
     }
   },
+
+  GetTourismTrip: async (req, res) => {
+    try {
+      // รับค่า limit และ offset จาก query string (ถ้าไม่มีให้ใช้ค่า default)
+      let limit = parseInt(req.query.limit, 10);
+      let offset = parseInt(req.query.offset, 10);
+
+      // กำหนดค่า default ถ้าไม่ได้ส่งมา หรือส่งค่าผิด
+      if (isNaN(limit) || limit < 1) limit = 1000;
+      if (isNaN(offset) || offset < 0) offset = 0;
+
+      const [tourism_trip_data] = await pool.query(
+        `SELECT tourism_trip.tourism_trip_id AS id, city_trip.name AS cityname, tourism_trip.tourism_name AS name, tourism_trip.latitude, tourism_trip.longitude, tourism_trip.detail AS description, CONCAT('https://api.japanallpass.com/images2/', tourism_trip.image_path) AS image_url, 'สถานที่ท่องเที่ยว' AS type 
+         FROM tourism_trip 
+         JOIN city_trip ON tourism_trip.city_trip_id = city_trip.city_trip_id 
+         LIMIT ? OFFSET ?`,
+        [limit, offset]
+      );
+
+      res.json({
+        "tourist_spots": tourism_trip_data
+      });
+    } catch (error) {
+      console.error("Error getting tourism trip:", error);
+    }
+  },
+
+
 };
 module.exports = n8nController;

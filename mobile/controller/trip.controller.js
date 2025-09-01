@@ -25,16 +25,35 @@ const creatingPDF = async (path, trip_id) => {
     .map((point) => `${point.latitude},${point.longitude}`)
     .join("|");
   const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=Japan&zoom=5&size=1600x900&scale=2&markers=color:red|${markers}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
-  const shortItenerary = trip.itinerary
+  let shortItenerary = trip.itinerary
     .map((item) => {
-      const locations = item.points.map((i) => `<p>${i.location}</p>`).join("");
-      console.log(locations);
-      return ` <p style="font-weight: 600">Day ${item.day} - ${item.city}</p>
-          <div>
-            ${locations}
-          </div>`;
+      const locations = item.points
+        .map((i) => `<td>${i.location}</td>`)
+        .join("");
+
+      return `
+      <tr>
+        <td style="font-weight: 600">Day ${item.day}</td>
+        <td>${item.city}</td>
+        ${locations}
+      </tr>
+    `;
     })
     .join("");
+  shortItenerary = `
+    <table border="1">
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>City</th>
+          <th>Locations</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${shortItenerary}
+      </tbody>
+    </table>
+  `;
 
   const fullItenerary = trip.itinerary
     .map((item) => {
@@ -218,8 +237,11 @@ const creatingPDF = async (path, trip_id) => {
                   "SELECT * FROM product_cover_img WHERE products_id = ?",
                   [item.products_id]
                 );
-                item.product_cover_img_id = result[0].product_cover_img_id;
-                item.url_img = result[0].url_img;
+                item.product_cover_img_id =
+                  result[0]?.product_cover_img_id || null;
+                item.url_img =
+                  result[0]?.url_img ||
+                  "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
               }
             }
             recommended_pass_products = await getProductDetailDataMore(rows);
@@ -256,8 +278,11 @@ const creatingPDF = async (path, trip_id) => {
                   "SELECT * FROM product_cover_img WHERE products_id = ?",
                   [item.products_id]
                 );
-                item.product_cover_img_id = result[0].product_cover_img_id;
-                item.url_img = result[0].url_img;
+                item.product_cover_img_id =
+                  result[0]?.product_cover_img_id || null;
+                item.url_img =
+                  result[0]?.url_img ||
+                  "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
               }
             }
             recommended_train_ticket_products = await getProductDetailDataMore(
@@ -284,6 +309,16 @@ const creatingPDF = async (path, trip_id) => {
     })
   );
   transportation = transportation.flat();
+  transportation = transportation.map((t) => {
+    if (
+      trip.best_train_pass
+        .map((i) => parseInt(i))
+        .includes(parseInt(t.products_id))
+    ) {
+      return { ...t, is_the_best: true };
+    }
+    return { ...t, is_the_best: false };
+  });
   transportation = transportation
     .reduce((acc, product) => {
       if (!acc.some((p) => p.products_id === product.products_id)) {
@@ -1170,7 +1205,7 @@ const tripController = {
 
     const { title = "ห้องแชทใหม่", type } = req.body;
     const id = uuidv4();
-    if(!title){
+    if (!title) {
       title = "ห้องแชทใหม่";
     }
     try {
@@ -1464,7 +1499,7 @@ const tripController = {
           .json({ message: "You are not the owner of this itinerary" });
       }
 
-      const is_saved = rows[0].is_saved;
+      let is_saved = rows[0].is_saved;
       //ทำถึงตรงนี้
       const [trip_chat_session] = await pool.query(
         `
@@ -1523,8 +1558,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_pass_products = await getProductDetailDataMore(
@@ -1563,8 +1601,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_train_ticket_products =
@@ -1580,7 +1621,9 @@ const tripController = {
           return { ...item, points };
         })
       );
-      const productIds = trip.product_list.includes(",")
+      const productIds = Array.isArray(trip.product_list)
+        ? trip.product_list
+        : trip.product_list.includes(",")
         ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
         : [trip.product_list.trim()];
       const placeholders = productIds.map(() => "?").join(", ");
@@ -1602,8 +1645,10 @@ const tripController = {
             "SELECT * FROM product_cover_img WHERE products_id = ?",
             [item.products_id]
           );
-          item.product_cover_img_id = result[0].product_cover_img_id;
-          item.url_img = result[0].url_img;
+          item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+          item.url_img =
+            result[0]?.url_img ||
+            "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
         }
       }
       product_list = await getProductDetailDataMore(product_list);
@@ -1617,6 +1662,16 @@ const tripController = {
         })
       );
       transportation = transportation.flat();
+      transportation = transportation.map((t) => {
+        if (
+          trip.best_train_pass
+            .map((i) => parseInt(i))
+            .includes(parseInt(t.products_id))
+        ) {
+          return { ...t, is_the_best: true };
+        }
+        return { ...t, is_the_best: false };
+      });
       transportation = transportation
         .reduce((acc, product) => {
           if (!acc.some((p) => p.products_id === product.products_id)) {
@@ -1781,6 +1836,7 @@ const tripController = {
     try {
       let { trip_id, trip_data } = req.body;
       trip_data = {
+        best_train_pass: trip_data.best_train_pass,
         name_trip: trip_data.name_trip,
         note: trip_data.note,
         advice: trip_data.advice,
@@ -1900,8 +1956,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_pass_products = await getProductDetailDataMore(
@@ -1940,8 +1999,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_train_ticket_products =
@@ -1957,7 +2019,9 @@ const tripController = {
           return { ...item, points };
         })
       );
-      const productIds = trip.product_list.includes(",")
+      const productIds = Array.isArray(trip.product_list)
+        ? trip.product_list
+        : trip.product_list.includes(",")
         ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
         : [trip.product_list.trim()];
       const placeholders = productIds.map(() => "?").join(", ");
@@ -1979,8 +2043,10 @@ const tripController = {
             "SELECT * FROM product_cover_img WHERE products_id = ?",
             [item.products_id]
           );
-          item.product_cover_img_id = result[0].product_cover_img_id;
-          item.url_img = result[0].url_img;
+          item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+          item.url_img =
+            result[0]?.url_img ||
+            "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
         }
       }
       product_list = await getProductDetailDataMore(product_list);
@@ -1994,6 +2060,16 @@ const tripController = {
         })
       );
       transportation = transportation.flat();
+      transportation = transportation.map((t) => {
+        if (
+          trip.best_train_pass
+            .map((i) => parseInt(i))
+            .includes(parseInt(t.products_id))
+        ) {
+          return { ...t, is_the_best: true };
+        }
+        return { ...t, is_the_best: false };
+      });
       transportation = transportation
         .reduce((acc, product) => {
           if (!acc.some((p) => p.products_id === product.products_id)) {
@@ -2616,8 +2692,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_pass_products = await getProductDetailDataMore(
@@ -2656,8 +2735,11 @@ const tripController = {
                       "SELECT * FROM product_cover_img WHERE products_id = ?",
                       [item.products_id]
                     );
-                    item.product_cover_img_id = result[0].product_cover_img_id;
-                    item.url_img = result[0].url_img;
+                    item.product_cover_img_id =
+                      result[0]?.product_cover_img_id || null;
+                    item.url_img =
+                      result[0]?.url_img ||
+                      "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
                   }
                 }
                 recommended_train_ticket_products =
@@ -2673,7 +2755,9 @@ const tripController = {
           return { ...item, points };
         })
       );
-      const productIds = trip.product_list.includes(",")
+      const productIds = Array.isArray(trip.product_list)
+        ? trip.product_list
+        : trip.product_list.includes(",")
         ? trip.product_list.split(",").map((s) => s.trim()) // If it contains commas, split into array
         : [trip.product_list.trim()];
       const placeholders = productIds.map(() => "?").join(", ");
@@ -2695,8 +2779,10 @@ const tripController = {
             "SELECT * FROM product_cover_img WHERE products_id = ?",
             [item.products_id]
           );
-          item.product_cover_img_id = result[0].product_cover_img_id;
-          item.url_img = result[0].url_img;
+          item.product_cover_img_id = result[0]?.product_cover_img_id || null;
+          item.url_img =
+            result[0]?.url_img ||
+            "https://api.japanallpass.com/imagesApi/images/TripPlannerByJapanallpassImage.jpg";
         }
 
         //แยกส่วน ประเภทสินค้า
@@ -2785,6 +2871,16 @@ const tripController = {
         })
       );
       transportation = transportation.flat();
+      transportation = transportation.map((t) => {
+        if (
+          trip.best_train_pass
+            .map((i) => parseInt(i))
+            .includes(parseInt(t.products_id))
+        ) {
+          return { ...t, is_the_best: true };
+        }
+        return { ...t, is_the_best: false };
+      });
       transportation = transportation
         .reduce((acc, product) => {
           if (!acc.some((p) => p.products_id === product.products_id)) {

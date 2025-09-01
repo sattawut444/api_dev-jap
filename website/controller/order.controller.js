@@ -20,6 +20,159 @@ const omise = new Omise({
   omiseVersion: "2019-05-29",
 });
 
+function formatDate(date) {
+    // สร้าง Date Object ที่คำนวณเวลาจาก UTC ให้เป็นเวลาไทย
+    const thaiDate = new Date(date.getTime() + (7 * 60 * 60 * 1000)); // เพิ่ม 7 ชั่วโมง
+
+    const day = thaiDate.getUTCDate().toString().padStart(2, '0');
+    const month = (thaiDate.getUTCMonth() + 1).toString().padStart(2, '0'); // เดือนเป็นแบบ 0-11
+    const year = thaiDate.getUTCFullYear();
+
+    return `${day}-${month}-${year}`;
+}
+async function mailhokuto(number_order){
+
+  let sql = `
+      SELECT
+          *
+      FROM \`order\`
+      WHERE number_order = ?`
+  const [data_order] = await pool.query(sql, number_order);
+        console.log('order_id ',data_order[0].order_id)
+  let sql2 = `
+      SELECT
+          *
+      FROM order_traveler
+      WHERE order_id = ?`
+  const [data_order_traveler] = await pool.query(sql2, data_order[0].order_id);
+  let mail = []
+  let customerName = `${data_order[0].firstname} ${data_order[0].lastname}`
+  const createdAt = new Date(data_order[0].created_at);
+  const formattedDate = createdAt.toLocaleDateString("th-TH");
+  let productHtml = []
+  for(const traveler of data_order_traveler){
+      if(traveler.hotel_id){
+          let sql3 = `
+              SELECT
+                  *
+              FROM hotel
+              WHERE id = ?`
+          const [data_hotel] = await pool.query(sql3, traveler.hotel_id);
+          mail.push(data_hotel[0].email)
+      }
+  }
+  productHtml.push(`
+      <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+        Order Number : <span style="font-weight: normal;">${number_order}</span>
+      </p>
+      <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+        Customer Name : ${customerName}
+      </p>
+      <p style="font-weight: bold; font-size: 16px; margin-bottom: 4px">
+        Order Date : ${formattedDate}
+      </p>
+      <p style="font-size: 16px; margin-bottom: 4px">
+        Please take the following steps to check and coordinate to ensure the order is handled efficiently.
+      </p>
+  `)
+  let htmlContent = fs.readFileSync(
+    path.join(__dirname + "/../../formmail/mail_order_hokuto.html"),
+    "utf8"
+  )
+  htmlContent = htmlContent.replace("{invoiceNo}", number_order)
+                          .replace("{productHtml}", productHtml)
+  let message = ''
+  if(mail.length > 0){
+      for(const Email of mail){
+          let mailOptions = {
+            from: "JAPAN ALL PASS <system@japanallpass.com>",
+            to: Email,
+            subject: "Order notification",
+            html: htmlContent, // Use HTML content here
+          };
+        
+          transporter.sendMail(mailOptions, async function (error, info) {
+            if (error) {
+              console.log(error);
+              responseData = { status: "failed", message: error.message }
+              message = 'มีข้อผิดพลาดในการส่งเมล'
+            } else {
+              message = 'ส่งเมลสำเสร็จ'
+            }
+          });
+      }
+  }else{
+    message = 'ไม่พบเมลของเจ้าของร้านค้า'
+  }
+  return message
+}
+// คำนวณวันที่ย้อนหลัง 7 วัน
+function getDateBefore7Days(date) {
+  const d = new Date(date); // สร้าง Date object จากวันที่ที่ได้รับ
+  if (isNaN(d)) {
+    console.error("Invalid date for calculation:", date);
+    return "Invalid Date";
+  }
+  
+  d.setDate(d.getDate() - 7); // ลดวันที่ลง 7 วัน
+  return formatDate(d); // ใช้ฟังก์ชัน formatDate ที่เราเขียนมาแสดงวันที่ในรูปแบบ DD-MM-YYYY
+}
+function convertThaiDateToISO(thaiDate) {
+    const [day, month, year] = thaiDate.split('/');
+    // ปรับปีจากพุทธศักราช (2568) ให้เป็นคริสต์ศักราช (2025)
+    const gregorianYear = parseInt(year) - 543;
+    return `${gregorianYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+async function updateStock(order_id){
+    console.log('order_id: ',order_id)
+    let response = ''
+    let sql = `
+      SELECT
+        ot.*,
+        p.source
+      FROM order_traveler ot
+      JOIN products p ON ot.products_id = p.products_id
+      WHERE order_id = ?`
+    const [data_traveler] = await pool.query(sql, order_id);
+    for(const traveler of data_traveler){
+      if(traveler.source == 'hotel_hokuto'){
+        const dateList = [];
+        const checkIn = new Date(traveler.check_In);
+        const checkOut = new Date(traveler.check_out);
+        while (checkIn < checkOut) {
+            dateList.push(checkIn.toLocaleDateString("th-TH"));  // เพิ่มวันที่ในรูปแบบภาษาไทย
+            checkIn.setDate(checkIn.getDate() + 1);  // เพิ่มวันถัดไป
+        }
+        for(const item of dateList){
+          const formattedDates = convertThaiDateToISO(item);
+          let sql2 = `
+            SELECT
+              hotel_stock_id,
+              stock,
+              in_use,
+              status
+            FROM hotel_stock
+            WHERE hotel_plans_id = ? AND date = ?`
+          const [data_stock] = await pool.query(sql2, [traveler.hotel_plans_id, formattedDates]);
+          const NumberInUse =  data_stock[0].in_use + 1
+          let sqlUpdate = `
+          UPDATE hotel_stock
+          SET 
+              in_use = ?, 
+              updated_at = NOW()
+          WHERE hotel_stock_id = ?`
+          const values = [NumberInUse, data_stock[0].hotel_stock_id]
+          const data = await pool.query(sqlUpdate, values)
+          if(data.affectedRows === 0){
+              response = "Update Unsuccessful"
+          }else{
+              response = 'Insert Successful'
+          }
+        }
+      }
+    }
+    return response
+}
 const getFormattedLocalDate = () => {
   const now = new Date();
 
@@ -857,7 +1010,529 @@ const formatDateToThailandTimeZone = (date) => {
 
 };
 
+async function OrederReceiptInstallment(num){
+    try {
+      const number_order = num
+      let Data = [];
+      let statusData = "";
+      let statusData_vat = "";
+      let filePath = "";
+      let name_coupons = "";
+      let coupons_price = 0;
+      let coupons_price_vat = 0;
+      let vat = 0;
+      let vat_hotel = 0
+      let bayOneGetOne = ""
+      // Query ข้อมูล order
+      const [orderRows] = await pool.query(
+        "SELECT * FROM `order` WHERE number_order = ?",
+        [number_order]
+      );
+      // ตรวจสอบว่ามีข้อมูล order หรือไม่
+      if (orderRows.length === 0) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      coupons_price = orderRows[0].coupons_price;
+      coupons_price_vat = orderRows[0].coupons_price_vat;
+      const createdAt = new Date(orderRows[0].updated_at);
+      // ดึงค่า day, month, year
+      const day = String(createdAt.getDate()).padStart(2, "0");
+      const month = String(createdAt.getMonth() + 1).padStart(2, "0");
+      const year = createdAt.getFullYear();
 
+      // แปลงเป็นรูปแบบ dd/mm/yyyy
+      const formattedDate = `${day}/${month}/${year}`;
+      const name =
+        "คุณ " + orderRows[0].firstname + " " + orderRows[0].lastname;
+
+      // ดึงที่อยู่จาก district, amphur และ province
+      const [district] = await pool.query(
+        "SELECT * FROM `district` WHERE `district_id` = ?",
+        [orderRows[0].district_id]
+      );
+      const [amphur] = await pool.query(
+        "SELECT * FROM `amphur` WHERE `amphur_id` = ?",
+        [orderRows[0].amphur_id]
+      );
+      const [province] = await pool.query(
+        "SELECT * FROM `province` WHERE `province_id` = ?",
+        [orderRows[0].province_id]
+      );
+
+      const address =
+        orderRows[0].address +
+        " " +
+        (district.length > 0 ? district[0].name : "") +
+        " " +
+        (amphur.length > 0 ? amphur[0].name : "") +
+        " " +
+        (province.length > 0 ? province[0].name : "") +
+        " " +
+        orderRows[0].postal_code;
+
+      // ดึงข้อมูลคูปอง
+
+      if (orderRows[0].coupons_id != null) {
+        const [coupons] = await pool.query(
+          "SELECT * FROM `coupons` WHERE `coupons_id` = ?",
+          [orderRows[0].coupons_id]
+        );
+        if (coupons.length > 0) {
+          name_coupons = `${coupons[0].coupon_name}(คูปองส่วนลด)`;
+          // coupons_price = (orderRows[0].price - orderRows[0].sum_price).toFixed(2);
+        }
+      }
+
+      const div_cc =
+        orderRows[0].channel_code == "CC"
+          ? '<div class="checked"><img src="https://api.japanallpass.com/imagesApi/img/check.png" alt="" /></div>'
+          : '<div class="check"></div>';
+      const div_qr =
+        orderRows[0].channel_code === "QR" ||
+        orderRows[0].channel_code === "MobileBanking" ||
+        orderRows[0].channel_code === "PPQR"
+          ? '<div class="checked"><img src="https://api.japanallpass.com/imagesApi/img/check.png" alt="" /></div>'
+          : '<div class="check"></div>';
+
+      // Query ข้อมูล order_traveler
+      const [ordertraveler] = await pool.query(
+        "SELECT * FROM `order_traveler` WHERE order_id = ? GROUP BY products_plans_id",
+        [orderRows[0].order_id]
+      );
+
+      let product_list = [];
+      let product_list_vat = [];
+      let product_list_vat_hokuto = []; // Store product list for hotel_hokuto
+      let number = 1;
+      let numberVat = 1;
+      let numberVatHokuto = 1; // Counter for hotel_hokuto
+      let priceSum = 0;
+      let priceSumVat = 0;
+      let priceSumVatHokuto = 0; // Price sum for hotel_hokuto
+      let hotel_count = 0
+      let limit = 0;
+      let pages = 1;
+      let limitVat = 0;
+      let pagesVat = 1;
+      let limitVatHokuto = 0; // Limit for hotel_hokuto
+      let pagesVatHokuto = 1; // Pages for hotel_hokuto
+      let productSource = ""; // Store the product source for later use
+      let check_In = ""; // Store check-in date
+      let check_out = ""; // Store check-out date
+      let price_Installment = 0.00
+      let Installment_payment_vat = ''
+      let start_installment = 0
+
+      for (let row2 of ordertraveler) {
+        const [products] = await pool.query(
+          `SELECT * FROM products WHERE products_id = ?`,
+          [row2.products_id]
+        );
+        // Store the product source for later use
+        if (products.length > 0) {
+          productSource = products[0].source;
+        }
+        // Store check-in and check-out dates for hotel_hokuto
+        if (productSource === "hotel_hokuto") {
+          check_In = row2.check_In || "";
+          check_out = row2.check_out || "";
+          price_Installment = price_Installment + 1000
+        }
+        console.log(price_Installment)
+        const [products_plans] = await pool.query(
+          `SELECT * FROM products_plans WHERE products_plans_id = ?`,
+          [row2.products_plans_id]
+        );
+        let name = ``;
+        if (products[0].source === "customize") {
+          const jsonString = products_plans[0].json_data; // สมมติเป็น string JSON
+          const jsonObj = JSON.parse(jsonString);
+          const htmlList = Object.entries(jsonObj)
+            .map(([key, value]) => `${key}: ${value}`)
+            .join(" | ");
+          name = `${products[0].product_name} - ${htmlList} - ${formatDateToThailandTimeZone(row2.day_departure)}`;
+        } else {
+          name = `${products[0].product_name} - ${products_plans[0].day} `;
+        }
+      
+        const [rows] = await pool.query(
+          "SELECT COUNT(*) as count FROM `order_traveler` WHERE products_plans_id = ? AND order_id = ?",
+          [row2.products_plans_id, orderRows[0].order_id]
+        );
+
+        const count = rows[0].count;
+
+        const status_vat = products[0].status_vat;
+        if (status_vat === 1) {
+          statusData_vat = "Vat";
+          const Vat = row2.price * (7 / 107);
+          let price = row2.price;
+          // vat = vat + Vat * count;
+          // priceSumVat = priceSumVat + price * count;
+          if(row2.Installment_payment === 1){
+            // vat = vat
+            priceSumVat = vat
+            // Installment_payment_vat = '(ชำระมัดจำงวดแรก),'
+          }else if(row2.Installment_payment === 2){
+            vat = vat
+            priceSumVat = vat
+            start_installment = 1
+            // Installment_payment_vat = '(ชำระมัดจำงวดที่สอง),'
+          }
+          if(row2.promotion_type != "none"){
+            bayOneGetOne = 'Promotion Buy One Get One ,'
+          }
+          // สำหรับ hotel_hokuto
+          if (productSource === "hotel_hokuto") {
+            const date1 = new Date(row2.check_In);
+            const date2 = new Date(row2.check_out);
+            const differenceInTime = date2 - date1;
+            // Convert the difference to days
+            hotel_count = differenceInTime / (1000 * 3600 * 24);
+            vat_hotel = vat + Vat * hotel_count;
+            // console.log("row2", row2);
+            // priceSumVatHokuto = priceSumVatHokuto + price
+            let sumPrice = price;
+            price = price / hotel_count
+            if(row2.Installment_payment === 2){
+              priceSumVatHokuto = priceSumVatHokuto + price * hotel_count
+              // Installment_payment_vat = '(ชำระมัดจำงวดที่สอง),'
+            }
+            // Format the date in Thai
+            const check_in = await formatDate(date1)
+            const check_out = await formatDate(date2)
+            if (limitVatHokuto < 16) {
+              limitVatHokuto++;
+              product_list_vat_hokuto.push(
+                ` <tr>
+                    <td class="align-middle text-center">${numberVatHokuto}</td>
+                    <td class="align-middle text-center">${products[0].code_products}</td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${name} (ชำระเต็มจำนวน)
+                    </td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${check_in}
+                    </td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${check_out}
+                    </td>
+                    <td class="align-middle text-center">${count}</td>
+                    <td class="align-middle text-center">${parseFloat(
+                      price
+                    ).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                    })}</td>
+                    <td class="align-middle text-center">${parseFloat(
+                      sumPrice
+                    ).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                    })}</td>
+                </tr>`
+              );
+            } else {
+              limitVatHokuto = 1;
+              pagesVatHokuto++;
+              product_list_vat_hokuto.push(
+                ` <tr class="ss">
+                    <td class="align-middle text-center">${numberVatHokuto}</td>
+                    <td class="align-middle text-center">${products[0].code_products}</td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${name}
+                    </td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${check_in}
+                    </td>
+                    <td colspan="2" class="align-middle text-center">
+                        ${check_out}
+                    </td>
+                    <td class="align-middle text-center">${count}</td>
+                    <td class="align-middle text-center">${parseFloat(
+                      price
+                    ).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                    })}</td>
+                    <td class="align-middle text-center">${(
+                      sumPrice
+                    ).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                    })}</td>
+                </tr>`
+              );
+            }
+            numberVatHokuto++;
+          } else {
+            // --- ส่วนที่ปรับปรุงการสร้าง 'name' (เหมือนเดิม) ---
+          // ตรวจสอบและดึงค่า product_name
+          let productName = products[0] && products[0].product_name ? products[0].product_name : '';
+          // ตรวจสอบและดึงค่า day
+          let productDay = products_plans[0] && products_plans[0].day ? products_plans[0].day : '';
+          // ตรวจสอบและดึงค่า type
+          let row2Type = row2.type ? row2.type : '';
+      
+          // ลบเครื่องหมาย {} และ "" ออกจากแต่ละส่วน
+          // ใช้ String() เพื่อให้แน่ใจว่าเป็น String ก่อนเรียก replace
+          productName = String(productName).replace(/[{}"']/g, '');
+          productDay = String(productDay).replace(/[{}"']/g, '');
+          row2Type = String(row2Type).replace(/[{}"']/g, '');
+      
+          // กรองค่าที่เป็นว่างเปล่า (null, undefined, หรือสตริงว่างเปล่าหลังจาก trim)
+          const nameParts = [productName, productDay, row2Type].filter(part => String(part).trim() !== '');
+      
+          // รวมส่วนต่างๆ เข้าด้วยกัน โดยใช้ " - " เป็นตัวคั่น
+          const name = nameParts.join(' - ');
+          // --- สิ้นสุดส่วนที่ปรับปรุง 'name' ---
+      
+          if (limit < 16) {
+              limit++;
+              product_list_vat.push(
+                  ` <tr>
+                      <td class="align-middle text-center">${numberVat}</td>
+                      <td class="align-middle text-center">${products[0] ? products[0].code_products : ''}</td>
+                      <td colspan="2" class="align-middle text-center">
+                          ${name}
+                      </td>
+                      <td class="align-middle text-center">${count}</td>
+                      <td class="align-middle text-center">${parseFloat(
+                          price / count
+                      ).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                      })}</td>
+                      <td class="align-middle text-center">${(
+                          price
+                      ).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                      })}</td>
+                  </tr>`
+              );
+          } else {
+              limitVat = 1;
+              pagesVat++;
+              product_list_vat.push(
+                  ` <tr class="ss">
+                      <td class="align-middle text-center">${numberVat}</td>
+                      <td class="align-middle text-center">${products[0] ? products[0].code_products : ''}</td>
+                      <td colspan="2" class="align-middle text-center">
+                          ${name}
+                      </td>
+                      <td class="align-middle text-center">${count}</td>
+                      <td class="align-middle text-center">${parseFloat(
+                          price / count
+                      ).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                      })}</td>
+                      <td class="align-middle text-center">${(
+                          price
+                      ).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                      })}</td>
+                  </tr>`
+              );
+          }
+          numberVat++;
+        }
+      } 
+        // number++;
+      }
+
+      let ss = "";
+      let ss_vat = "";
+      if (statusData_vat == "Vat") {
+        if (pages == 1) {
+          ss_vat =
+            limitVat < 6
+              ? `<section class="mt-3">`
+              : `<section class="mt-3 ss">`;
+        } else {
+          ss_vat =
+            limitVat < 14
+              ? `<section class="mt-3">`
+              : `<section class="mt-3 ss">`;
+        }
+      }
+      let status = [];
+      if (statusData_vat != "") {
+        status.push({ status: statusData_vat });
+      }
+      const browser = await puppeteer.launch({
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      });
+      const page = await browser.newPage();
+      let htmlContent = "";
+      let nameFile = "";
+      if (status.length === 1) {
+        if (status[0].status === "Vat") {
+          coupons_price_vat =
+            parseFloat(coupons_price_vat, 10) + parseFloat(coupons_price, 10);
+        } else {
+          coupons_price =
+            parseFloat(coupons_price_vat, 10) + parseFloat(coupons_price, 10);
+        }
+      }
+        for (const i of status) {
+          // Check if source is hotel_hokuto first
+          if (productSource === "hotel_hokuto") {
+            filePath = path.resolve(
+              __dirname,
+              "../../formmail/receipt/receipt_hokuto_Installment_vat.html"
+            );
+          }
+      
+        // อ่านไฟล์ HTML และ CSS จากระบบไฟล์
+        htmlContent = fs.readFileSync(filePath, "utf8");
+        // อ่าน CSS สำหรับ bootstrap และ receipt
+        const bootstrapCssContent = fs.readFileSync(
+          path.resolve(
+            __dirname,
+            "../../formmail/receipt/assets/css/bootstrap.min.css"
+          ),
+          "utf8"
+        );
+        const receiptCssContent = fs.readFileSync(
+          path.resolve(
+            __dirname,
+            "../../formmail/receipt/assets/css/receipt.css"
+          ),
+          "utf8"
+        );
+        // สร้างเส้นทางฟอนต์ภาษาไทย
+        const thaiFontCss = `
+        @font-face {
+            font-family: 'THSarabunNew';
+            src: url('file://${path.resolve(
+              __dirname,
+              "../../formmail/receipt/assets/fonts/THSarabunNew.ttf"
+            )}') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+        body {
+            font-family: 'THSarabunNew', sans-serif;
+        }`;
+        const no_jp = orderRows[0].number_order.substring(2);
+        const port = process.env.PORT;
+        // แทรก CSS ลงในแท็ก <head> ของ htmlContent ที่โหลดมา
+        if (productSource === "hotel_hokuto") {
+          // สำหรับ hotel_hokuto template
+          htmlContent = htmlContent
+            .replace("{logo}", `<img src="http://127.0.0.1:${port}/imagesApi/img/JAP_Logo.png" alt="JAPAN ALL PASS Logo" />`)
+            .replace(
+              "</head>",
+              `<style>${bootstrapCssContent}</style>
+              <style>${receiptCssContent}</style>
+              <style>${thaiFontCss}</style>
+              </head>`
+            )
+            .replace("{no_jp}", orderRows[0].number_order_vat)
+            .replace("{number_order}", orderRows[0].number_order)
+            .replace("{date}", formattedDate)
+            .replace("{date2}", formattedDate)
+            .replace("{name}", name)
+            .replace("{code_user}", orderRows[0].code_user)
+            .replace("{address}", address)
+            .replace("{name_coupons}", name_coupons)
+            .replace(
+              "{coupons_price}",
+              coupons_price_vat.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+              })
+            )
+            .replace("{product_list}", productSource === "hotel_hokuto" ? product_list_vat_hokuto.join("") : product_list_vat.join(""))
+            .replace("{check_In}", check_In)
+            .replace("{check_out}", check_out)
+            .replace("{bayOneGetOne}", bayOneGetOne)
+            .replace("{Installment_payment_vat}", Installment_payment_vat)
+            .replace("{div_cc}", div_cc)
+            .replace("{div_qr}", div_qr)
+            .replace("{price_Installment}", price_Installment.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+              }))
+            .replace(
+              "{discount_amount}",
+              priceSumVatHokuto.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
+            )
+            .replace("{priceText}", bahttext(priceSumVatHokuto))
+            .replace(
+              "{sum_price_vat}",
+              ((priceSumVatHokuto - price_Installment) - (priceSumVatHokuto - price_Installment) * (7 / 107)).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
+            )
+            .replace(
+              "{vat_price}",
+              ((priceSumVatHokuto - price_Installment) * (7 / 107)).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              }))
+            .replace(
+              "{sum_price}",
+              Math.max(
+                0,
+                parseFloat((priceSumVatHokuto - price_Installment) - coupons_price_vat)
+              ).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
+            )
+            .replace("{ss}", ss_vat);
+        }
+        await page.setContent(htmlContent, { waitUntil: "networkidle0" });
+        // สร้างไฟล์ PDF
+        const pdfBuffer = await page.pdf({ format: "A4" });
+
+        // กำหนดเส้นทางสำหรับบันทึกไฟล์ (ใช้เส้นทางสัมพัทธ์)
+        const numId = modDri(parseInt(no_jp, 10));
+
+        if (productSource === "hotel_hokuto") {
+          nameFile = "receipt_hokuto_vat_2.pdf";
+        }
+        const pdfPath = path.resolve(
+          __dirname,
+          "../../fileall",
+          numId,
+          nameFile
+        );
+        // ตรวจสอบว่ามีโฟลเดอร์สำหรับ numId แล้วหรือยัง ถ้าไม่มีให้สร้าง
+        if (!fs.existsSync(path.dirname(pdfPath))) {
+          fs.mkdirSync(path.dirname(pdfPath), { recursive: true });
+        }
+
+        // บันทึกไฟล์ PDF ลงไฟล์ระบบ
+        await fs.writeFileSync(pdfPath, pdfBuffer);
+
+        // ตัดเส้นทางหน้า 'fileall' ออกสำหรับการบันทึกในฐานข้อมูล
+        const relativePdfPath = pdfPath.replace(
+          path.resolve(__dirname, "../../fileall"),
+          "fileall"
+        );
+        let newPath = relativePdfPath.slice(8);
+
+        updateQuery =
+          "UPDATE `order` SET `vat_price` = ?, `url_receipt_Installment_vat` = ? WHERE `number_order` = ?";
+        await pool.query(updateQuery, [vat, relativePdfPath, number_order]);
+        
+        Data = relativePdfPath
+      }
+      // ส่งข้อความตอบกลับพร้อมเส้นทางไฟล์ PDF
+      if (Data.length > 0) {
+        return Data
+      } else {
+        const data1 = 0
+        return data1
+      }
+
+      // ปิด browser
+      await browser.close();
+    } catch (error) {
+      // res.status(400).json({ error: error.message });
+      console.error("Error executing request OrderReceipt:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+// -------------------------------------------------------------------------------------------------------------------------
 const orderController = {
   saveorder1: async (req, res) => {
     try {
@@ -1303,6 +1978,29 @@ const orderController = {
           );
           console.log("check price :", check_price);
           console.log("check balance :", check_balance);
+
+          // ดึง order_id จากเลข order
+          const [orderRows] = await pool.query(
+            "SELECT order_id FROM `order` WHERE number_order = ?",
+            [invoiceNo]
+          );
+          if (orderRows && orderRows.length > 0) {
+            const order_id = orderRows[0].order_id;
+            // เรียก Genqrattraction ผ่าน internal function แทน fetch
+            try {
+              await orderController.Genqrattraction(
+                { body: { order_id } },
+                { 
+                  status: () => ({ json: () => {} }),
+                  json: () => {}
+                }
+              );
+            } catch (err) {
+              console.error("Error calling Genqrattraction:", err);
+            }
+          }
+
+
           let update;
           if (check_price && check_balance) {
             const querySelect =
@@ -1433,6 +2131,8 @@ const orderController = {
           );
           if (statusOrder[0].status === 1 || statusOrder[0].status === 2) {
             await ReceiptAPI2c2p(invoiceNo, rows[0].email);
+            await mailhokuto(invoiceNo);
+            await updateStock(rows[0].order_id);
           }
         }
       } else {
@@ -2483,8 +3183,8 @@ const orderController = {
             }
             if (rows4[0].source == "vacay") {
               const [traveler] = await pool.query(
-                `SELECT order_traveler_id FROM order_traveler WHERE products_id = ?`,
-                [rows4[0].products_id]
+                `SELECT order_traveler_id FROM order_traveler WHERE products_id = ? AND order_id = ?`,
+                [rows4[0].products_id,order_id]
               );
               const [rowDetail] = await pool.query(
                 `SELECT totalGB, validity_date FROM vc_packages WHERE id = ?`,
@@ -3614,9 +4314,13 @@ const orderController = {
             [i]
             )
             if(name_coupons === ""){
-              name_coupons = `${coupons[0].coupon_name}`;
+              if(coupons[0].coupon_name != null){
+                name_coupons = `${coupons[0].coupon_name}(คูปองส่วนลด)`;
+              }
             }else{
-              name_coupons = `${coupons[0].coupon_name},${name_coupons}`;
+              if(coupons[0].coupon_name != null){
+                name_coupons = `${coupons[0].coupon_name}(คูปองส่วนลด),${name_coupons}`;
+              }
             }
           coupons_price = (orderRows[0].price - orderRows[0].sum_price).toFixed(2);
           console.log("coupons_price", coupons_price);
@@ -3814,10 +4518,12 @@ const orderController = {
       let statusData = "";
       let statusData_vat = "";
       let filePath = "";
-      let name_coupons = "-";
+      let name_coupons = "";
       let coupons_price = 0;
       let coupons_price_vat = 0;
       let vat = 0;
+      let vat_hotel = 0
+      let bayOneGetOne = ""
       // Query ข้อมูล order
       const [orderRows] = await pool.query(
         "SELECT * FROM `order` WHERE number_order = ?",
@@ -3873,7 +4579,7 @@ const orderController = {
           [orderRows[0].coupons_id]
         );
         if (coupons.length > 0) {
-          name_coupons = coupons[0].coupon_name;
+          name_coupons = `${coupons[0].coupon_name}(คูปองส่วนลด)`;
           // coupons_price = (orderRows[0].price - orderRows[0].sum_price).toFixed(2);
         }
       }
@@ -3904,6 +4610,7 @@ const orderController = {
       let priceSum = 0;
       let priceSumVat = 0;
       let priceSumVatHokuto = 0; // Price sum for hotel_hokuto
+      let hotel_count = 0
       let limit = 0;
       let pages = 1;
       let limitVat = 0;
@@ -3913,6 +4620,8 @@ const orderController = {
       let productSource = ""; // Store the product source for later use
       let check_In = ""; // Store check-in date
       let check_out = ""; // Store check-out date
+      let Installment_payment = ''
+      let Installment_payment_vat = ''
 
       for (let row2 of ordertraveler) {
         const [products] = await pool.query(
@@ -3923,7 +4632,6 @@ const orderController = {
         if (products.length > 0) {
           productSource = products[0].source;
         }
-        
         // Store check-in and check-out dates for hotel_hokuto
         if (productSource === "hotel_hokuto") {
           check_In = row2.check_In || "";
@@ -3956,6 +4664,12 @@ const orderController = {
         if (status_vat === 0) {
           statusData = "Novat";
           priceSum = priceSum + row2.price * count;
+          if(row2.Installment_payment === 1){
+            // Installment_payment = '(ชำระมัดจำงวดแรก),'
+          }
+          if(row2.promotion_type != "none"){
+            bayOneGetOne = 'Promotion Buy One Get One ,'
+          }
           if (limit < 16) {
             limit++;
             product_list.push(
@@ -4011,12 +4725,49 @@ const orderController = {
           statusData_vat = "Vat";
           const Vat = row2.price * (7 / 107);
           const price = row2.price - Vat;
-                    vat = vat + Vat * count;
+          vat = vat + Vat * count;
           priceSumVat = priceSumVat + price * count;
-          
+          if(row2.Installment_payment === 1){
+            vat = vat
+            // Installment_payment_vat = '(ชำระมัดจำงวดแรก),'
+          }else{
+
+          }
+          if(row2.promotion_type != "none"){
+            bayOneGetOne = 'Promotion Buy One Get One ,'
+          }
           // สำหรับ hotel_hokuto
           if (productSource === "hotel_hokuto") {
-            priceSumVatHokuto = priceSumVatHokuto + price * count;
+            const date1 = new Date(row2.check_In);
+            const date2 = new Date(row2.check_out);
+            const differenceInTime = date2 - date1;
+            let priceHotel = 0.00
+            let sumPrice = 0.00
+            // Convert the difference to days
+            hotel_count = differenceInTime / (1000 * 3600 * 24);
+            vat_hotel = vat + Vat * hotel_count;
+            priceHotel = price / hotel_count
+            // priceSumVatHokuto = priceSumVatHokuto + priceHotel * hotel_count;
+            // const sumPrice = priceHotel * hotel_count;
+            
+            if(row2.Installment_payment > 0){
+              // vat_hotel = 0
+              priceHotel = 1000
+              sumPrice = sumPrice + 1000
+              // priceSumVatHokuto = (priceSumVatHokuto * 50)/100 // เปอร์เซ็นของราคาเต็ม
+              priceSumVatHokuto = (priceSumVatHokuto + 1000)
+              vat_hotel = priceSumVatHokuto * (7 / 107);
+              name = `${name} (มัดจำ)`
+              // Installment_payment_vat = '(ชำระมัดจำงวดแรก),'
+            }else{
+              vat_hotel = (row2.price * (7 / 107));
+              priceHotel =  row2.price / hotel_count
+              sumPrice = sumPrice + Math.floor(row2.price)
+              priceSumVatHokuto = priceSumVatHokuto + sumPrice
+            }
+            // Format the date in Thai
+            const check_in = await formatDate(date1)
+            const check_out = await formatDate(date2)
             if (limitVatHokuto < 16) {
               limitVatHokuto++;
               product_list_vat_hokuto.push(
@@ -4027,19 +4778,19 @@ const orderController = {
                         ${name}
                     </td>
                     <td colspan="2" class="align-middle text-center">
-                        ${check_In}
+                        ${check_in}
                     </td>
                     <td colspan="2" class="align-middle text-center">
                         ${check_out}
                     </td>
                     <td class="align-middle text-center">${count}</td>
                     <td class="align-middle text-center">${parseFloat(
-                      price
+                      priceHotel
                     ).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                     })}</td>
                     <td class="align-middle text-center">${(
-                      price * count
+                      sumPrice
                     ).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                     })}</td>
@@ -4056,19 +4807,19 @@ const orderController = {
                         ${name}
                     </td>
                     <td colspan="2" class="align-middle text-center">
-                        ${check_In}
+                        ${check_in}
                     </td>
                     <td colspan="2" class="align-middle text-center">
                         ${check_out}
                     </td>
                     <td class="align-middle text-center">${count}</td>
                     <td class="align-middle text-center">${parseFloat(
-                      price
+                      priceHotel
                     ).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                     })}</td>
                     <td class="align-middle text-center">${(
-                      price * count
+                      sumPrice
                     ).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                     })}</td>
@@ -4093,10 +4844,6 @@ const orderController = {
       
           // กรองค่าที่เป็นว่างเปล่า (null, undefined, หรือสตริงว่างเปล่าหลังจาก trim)
           const nameParts = [productName, productDay, row2Type].filter(part => String(part).trim() !== '');
-          console.log(nameParts,'nameParts');
-          console.log(productName,'productName');
-          console.log(productDay,'productDay');
-          console.log(row2Type,'row2Type'); 
       
           // รวมส่วนต่างๆ เข้าด้วยกัน โดยใช้ " - " เป็นตัวคั่น
           const name = nameParts.join(' - ');
@@ -4337,32 +5084,39 @@ const orderController = {
             .replace("{product_list}", productSource === "hotel_hokuto" ? product_list_vat_hokuto.join("") : product_list_vat.join(""))
             .replace("{check_In}", check_In)
             .replace("{check_out}", check_out)
+            .replace("{bayOneGetOne}", bayOneGetOne)
+            .replace("{Installment_payment_vat}", Installment_payment_vat)
             .replace("{div_cc}", div_cc)
             .replace("{div_qr}", div_qr)
-            .replace(
+            .replace( 
               "{discount_amount}",
-              priceSumVat.toLocaleString(undefined, {
+              priceSumVatHokuto.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
               })
             )
-            .replace("{priceText}", bahttext(priceSumVat))
+            .replace("{priceText}", bahttext(priceSumVatHokuto))
             .replace(
               "{sum_price_vat}",
-              priceSumVat.toLocaleString(undefined, {
+              ((priceSumVatHokuto - vat_hotel - coupons_price_vat).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
-              })
+                maximumFractionDigits: 2
+              }))
             )
             .replace(
               "{vat_price}",
-              vat.toLocaleString(undefined, { minimumFractionDigits: 2 })
+              (priceSumVatHokuto*(7/107)).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+              })
             )
             .replace(
               "{sum_price}",
               Math.max(
                 0,
-                parseFloat(priceSumVat + vat - coupons_price_vat)
+                parseFloat(priceSumVatHokuto - coupons_price_vat)
               ).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
+                maximumFractionDigits: 2
               })
             )
             .replace("{ss}", ss_vat);
@@ -4381,14 +5135,17 @@ const orderController = {
             .replace("{date}", formattedDate)
             .replace("{date2}", formattedDate)
             .replace("{name}", name)
-            .replace("{address}", address)
+            .replace("{address}", address) 
             .replace("{name_coupons}", name_coupons)
+            .replace("{bayOneGetOne}", bayOneGetOne)
+            .replace("{Installment_payment}", Installment_payment)
             .replace(
               "{coupons_price}",
               coupons_price.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
               })
             )
+            .replace("{Installment_payment}", Installment_payment)
             .replace("{product_list}", product_list.join(""))
             .replace("{div_cc}", div_cc)
             .replace("{div_qr}", div_qr)
@@ -4422,6 +5179,8 @@ const orderController = {
             .replace("{code_user}", orderRows[0].code_user)
             .replace("{address}", address)
             .replace("{name_coupons}", name_coupons)
+            .replace("{bayOneGetOne}", bayOneGetOne)
+            .replace("{Installment_payment_vat}", Installment_payment_vat)
             .replace(
               "{coupons_price}",
               coupons_price_vat.toLocaleString(undefined, {
@@ -4459,7 +5218,6 @@ const orderController = {
             )
             .replace("{ss}", ss_vat);
         }
-        console.log(product_list_vat,'product_list_vat');
         await page.setContent(htmlContent, { waitUntil: "networkidle0" });
         // สร้างไฟล์ PDF
         const pdfBuffer = await page.pdf({ format: "A4" });
@@ -4487,7 +5245,6 @@ const orderController = {
 
         // บันทึกไฟล์ PDF ลงไฟล์ระบบ
         await fs.writeFileSync(pdfPath, pdfBuffer);
-
         // ตัดเส้นทางหน้า 'fileall' ออกสำหรับการบันทึกในฐานข้อมูล
         const relativePdfPath = pdfPath.replace(
           path.resolve(__dirname, "../../fileall"),
@@ -4883,7 +5640,171 @@ const orderController = {
   getUpdateStatusOrder: async (req, res) => {
     await pool.query(`UPDATE \`order\` SET status = 4 WHERE status_mail = 1`);
     res.json("Success")
-  }
+  },
+  Genqrattraction: async (req, res) => {
+    const { order_id } = req.body;
+    const [rows] = await pool.query(`SELECT * FROM \`order\` WHERE order_id = ?`, [order_id]);
+    if (rows && rows.length === 0) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    const order = rows[0];
+
+    const [order_travelers] = await pool.query(`SELECT * FROM order_traveler WHERE order_id = ?`, [order_id]);
+    if (order_travelers && order_travelers.length === 0) {
+      return res.status(404).json({ message: 'Order traveler not found' });
+    }
+
+    for (const order_traveler of order_travelers) {
+      console.log(order_traveler.order_traveler_id);
+      const [products] = await pool.query(`SELECT * FROM products WHERE products_id = ?`, [order_traveler.products_id]);
+      if (products[0].source === 'attraction') {
+        console.log(555);
+      // สร้าง QR code จาก order_traveler.order_traveler_id และบันทึกลง fileall
+      const QRCode = require('qrcode');
+      const fs = require('fs');
+      const path = require('path');
+
+      // กำหนด path สำหรับบันทึกไฟล์ QR code
+      const qrDir = path.join(__dirname, '../../fileall', String(order.number_order));
+      // ตรวจสอบว่ามีโฟลเดอร์หรือยัง ถ้ายังไม่มีให้สร้าง
+      if (!fs.existsSync(qrDir)) {
+        fs.mkdirSync(qrDir, { recursive: true });
+      }
+      const qrFileName = `qr_${order_traveler.order_traveler_id}.png`;
+      const qrFilePath = path.join(qrDir, qrFileName);
+      const path_vouher = qrFilePath;
+
+      await pool.query(
+        `UPDATE order_traveler SET path_vouher = ?, status_download = 1 WHERE order_traveler_id = ?`,
+        [path_vouher , order_traveler.order_traveler_id]
+      );
+      console.log('QR code updated successfully');
+
+      try {
+        // สร้าง QR code และบันทึกไฟล์
+        await QRCode.toFile(qrFilePath, String(order_traveler.order_traveler_id), {
+          width: 300,
+          height: 300,
+          color: {
+            dark: '#222',  // สี QR
+            light: '#FFF'  // สีพื้นหลัง
+          }
+        });
+        console.log(`QR code saved to ${qrFilePath}`);
+
+      } catch (err) {
+        console.error('Error generating QR code:', err);
+      }
+      }
+      
+    }
+
+    return res.status(200).json({ message: 'Order found' });
+
+  },
+
+  sendmailInstallment: async (req, res) => {
+    try {
+      const body = req.body;
+      console.log(body.body)
+      // for(const i of body['body[]']){
+        const [rows1] = await pool.query(
+        `
+          SELECT 
+            number_order
+          FROM \`order\`
+          WHERE order_id = ?
+        `,
+          [body.body]
+        );
+      const number_order = rows1[0].number_order
+      console.log('number_order',number_order)
+      const productHtml = [];
+      
+      const [rows] = await pool.query(
+        `
+        SELECT 
+          o.order_id,
+          ot.order_traveler_id,
+          o.firstname,
+          o.lastname,
+          o.email,
+          ot.check_In,
+          o.url_receipt_Installment_vat
+        FROM \`order\` o
+        jOIN order_traveler ot ON o.order_id = ot.order_id
+        WHERE o.number_order = ? 
+        AND (ot.Installment_payment = 1 OR ot.Installment_payment = 2)
+      `,
+        [number_order]
+      );
+      if(rows.length > 0){
+        const email = rows[0].email
+        // console.log('rows: ',rows)
+        for(const item of rows){
+          let sqlUpdate = `
+          UPDATE order_traveler
+          SET 
+              Installment_payment = ?, 
+              updated_at = NOW()
+          WHERE order_traveler_id = ?`
+          const values = [2, item.order_traveler_id]
+          await pool.query(sqlUpdate, values)
+        }
+        const url_receipt_Installment_vat = await OrederReceiptInstallment(number_order)
+        const Filepath = []
+        if(url_receipt_Installment_vat != 0){
+          Filepath.push(
+            {
+              filename: "invoice.pdf", // ตั้งชื่อไฟล์ที่จะแนบ
+              path: path.join(__dirname, `/../../${url_receipt_Installment_vat}`), // เส้นทางไฟล์ PDF ที่ต้องการแนบ
+              contentType: "application/pdf", // กำหนดประเภทไฟล์ให้เป็น PDF
+            }
+          )
+        }
+        productHtml.push(
+            `<p style="font-size: 16px; margin-bottom: 4px">   ขอขอบคุณ ${rows[0] ? rows[0].firstname : ''} ${rows[0] ? rows[0].lastname : ''} ได้ทำการชำระเงินครบถ้วนสำหรับคำสั่งซื้อหมายเลข ${number_order} ของท่าน</p>
+            <p style="font-size: 16px; margin-bottom: 4px">การชำระเงินของท่านได้รับการยืนยันเรียบร้อยแล้ว และคำสั่งซื้อของท่านจะได้รับการดำเนินการต่อไปในขั้นตอนถัดไป</p>`
+        );
+
+        let htmlContent = fs.readFileSync(
+          path.join(__dirname + "/../../formmail/mail-hotel_installment.html"),
+          "utf8"
+        );
+        htmlContent = htmlContent.replace("{invoiceNo}", number_order);
+        htmlContent = htmlContent.replace("{productHtml}", productHtml);
+
+        let mailOptions = {
+          from: "JAPAN ALL PASS <system@japanallpass.com>",
+          to: email,
+          subject: "การชำระเงินครบถ้วน",
+          html: htmlContent, // Use HTML content here
+          attachments: Filepath
+        };
+        const data = {
+          message: `PDF Receipt-Vat`,
+          path: url_receipt_Installment_vat,
+          url: `https://api.japanallpass.com/fileApi/${url_receipt_Installment_vat}`,
+        }
+        console.log('data: ',data)
+        transporter.sendMail(mailOptions, async function (error, info) {
+          if (error) {
+            console.log(error);
+            return res
+              .status(500)
+              .send({ status: "failed", message: error.message });
+          } else {
+            res.send({ success: true, data: data });
+          }
+        });
+      }else{
+        res.status(404).json({ error: "No data found" });
+      }
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  },
+  
 };
 
 module.exports = orderController;

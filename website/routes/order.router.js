@@ -19,6 +19,7 @@ router.post("/getpdfreceipt" , orderController.getpdfreceipt);
 
 router.post("/saveorder", orderController.saveorder);
 router.post("/sendmail", orderController.sendmail);
+router.post("/sendmail_installment", orderController.sendmailInstallment);
 
 router.post("/chargeToken",orderController.chargeToken)
 router.get("/history/:id", orderController.getOrderHistory);
@@ -29,7 +30,6 @@ router.post("/OPN_webHook",orderController.UpdateForOPN);
 router.post("/checkstatueorder" , orderController.Checkstatueorder);
 router.get("/orderpdf/:id" , orderController.Orderpdf);
 router.post("/oreder_receipt" , orderController.OrederReceipt);
-
 
 // Picture Heading Form Mail
 router.get("/img/:id", orderController.img);
@@ -54,5 +54,6 @@ router.post("/save_pdf_limon_customize_ticket", upload.single('pdf'), orderContr
 router.post("/get_test", orderController.getTest);
 router.post("/noti_amount_per_day", orderController.notiAmountPerDay);
 router.post("/get_update_status_order", orderController.getUpdateStatusOrder);
+router.post("/gen_qr_attraction", orderController.Genqrattraction);
 
 module.exports = router;
